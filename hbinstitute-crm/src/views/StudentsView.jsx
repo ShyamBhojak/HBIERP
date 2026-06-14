@@ -575,6 +575,21 @@ const StudentsView = ({ studentSearch, setStudentSearch, globalMonth, setGlobalM
                       <p className="text-[10px] text-gray-400 font-black uppercase tracking-wider">Batch Timing</p>
                       <p className="font-semibold text-sm">{student.batchFrom && student.batchTo ? `${student.batchFrom} - ${student.batchTo}` : 'Not Assigned'}</p>
                     </div>
+                    {/* NEW: Display Multiple Assigned Faculties as Badges */}
+                    <div className="pt-1">
+                      <p className="text-[10px] text-gray-400 font-black uppercase tracking-wider mb-1.5">Assigned Mentors / Faculty</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {student.assignedFacultyNames && student.assignedFacultyNames.length > 0 ? (
+                          student.assignedFacultyNames.map((facName, index) => (
+                            <span key={index} className="px-2.5 py-1 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-lg font-bold text-[10px] uppercase tracking-wide border border-indigo-200/40 dark:border-indigo-500/10">
+                              👨‍ {facName}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-xs text-gray-400 italic">No faculty assigned</span>
+                        )}
+                      </div>
+                    </div>
                     <div className="grid grid-cols-2 gap-4 pt-1">
                       <div className="bg-gray-50 dark:bg-gray-950 border border-gray-100 dark:border-gray-800/80 p-3.5 rounded-2xl space-y-1.5">
                         <span className="text-[9px] font-black uppercase tracking-wider text-gray-400 flex items-center gap-1"><CheckSquare size={12} className="text-indigo-500" /> Attendance</span>

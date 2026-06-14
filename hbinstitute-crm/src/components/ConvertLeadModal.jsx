@@ -3,13 +3,15 @@ import { X, Calendar, Clock, IndianRupee, Tag } from 'lucide-react';
 // Import TIME_SLOTS array from your options file
 import { TIME_SLOTS } from '../constants/options';
 
-const ConvertLeadModal = ({ isOpen, onClose, lead, onConfirm }) => {
+const ConvertLeadModal = ({ isOpen, onClose, lead, onConfirm, faculty }) => {
   const [totalFee, setTotalFee] = useState('');
   const [discount, setDiscount] = useState('');
   const [batchFrom, setBatchFrom] = useState('');
   const [batchTo, setBatchTo] = useState('');
   const [joiningDate, setJoiningDate] = useState(new Date().toISOString().split('T')[0]);
-
+  // Inside ConvertLeadModal component state definitions:
+  const [assignedFacultyIds, setAssignedFacultyIds] = useState([]);
+  const [assignedFacultyNames, setAssignedFacultyNames] = useState([]);
   useEffect(() => {
     if (lead) {
       setTotalFee('');
@@ -17,6 +19,8 @@ const ConvertLeadModal = ({ isOpen, onClose, lead, onConfirm }) => {
       setBatchFrom(TIME_SLOTS && TIME_SLOTS.length > 0 ? TIME_SLOTS[0] : '');
       setBatchTo(TIME_SLOTS && TIME_SLOTS.length > 1 ? TIME_SLOTS[1] : '');
       setJoiningDate(new Date().toISOString().split('T')[0]);
+      setAssignedFacultyIds([]);
+      setAssignedFacultyNames([]);
     }
   }, [lead, isOpen]);
 
@@ -24,7 +28,7 @@ const ConvertLeadModal = ({ isOpen, onClose, lead, onConfirm }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    
+
     if (!batchFrom || !batchTo) {
       alert("Please select both start and end times for the batch.");
       return;
@@ -35,14 +39,16 @@ const ConvertLeadModal = ({ isOpen, onClose, lead, onConfirm }) => {
       discount: discount || '0',
       batchFrom,
       batchTo,
-      joiningDate
+      joiningDate,
+      assignedFacultyIds,
+      assignedFacultyNames
     });
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-fadeIn">
       <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-[2.5rem] w-full max-w-md p-6 shadow-2xl relative space-y-4">
-        
+
         {/* Header Strip */}
         <div className="flex justify-between items-start">
           <div>
@@ -55,7 +61,7 @@ const ConvertLeadModal = ({ isOpen, onClose, lead, onConfirm }) => {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-          
+
           {/* Joining Date */}
           <div className="space-y-1.5">
             <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 px-1 flex items-center gap-1">
@@ -137,6 +143,38 @@ const ConvertLeadModal = ({ isOpen, onClose, lead, onConfirm }) => {
                 onChange={e => setDiscount(e.target.value)}
                 className="w-full bg-gray-50 dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-xl p-3.5 font-bold outline-none focus:ring-1 focus:ring-indigo-500"
               />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 px-1">
+              Assign Faculty Mentors (Select Multiple)
+            </label>
+            <div className="bg-gray-50 dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-xl p-3.5 space-y-2.5 max-h-36 overflow-y-auto">
+              {faculty && faculty.map(f => {
+                const isChecked = assignedFacultyIds.includes(f.id);
+                return (
+                  <label key={f.id} className="flex items-center gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() => {
+                        if (isChecked) {
+                          setAssignedFacultyIds(assignedFacultyIds.filter(id => id !== f.id));
+                          setAssignedFacultyNames(assignedFacultyNames.filter(name => name !== f.name));
+                        } else {
+                          setAssignedFacultyIds([...assignedFacultyIds, f.id]);
+                          setAssignedFacultyNames([...assignedFacultyNames, f.name]);
+                        }
+                      }}
+                      className="w-3.5 h-3.5 rounded text-indigo-600 border-gray-300 dark:bg-gray-900 dark:border-gray-700 focus:ring-indigo-500"
+                    />
+                    <div className="flex flex-col">
+                      <span className="text-xs font-bold text-gray-700 dark:text-gray-300">{f.name}</span>
+                      <span className="text-[9px] text-gray-400 uppercase tracking-wide">{f.designation}</span>
+                    </div>
+                  </label>
+                );
+              })}
             </div>
           </div>
 

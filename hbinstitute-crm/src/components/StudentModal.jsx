@@ -2,7 +2,7 @@ import React from 'react';
 import { X } from 'lucide-react';
 import { COURSES, TIME_SLOTS, STUDENT_STATUS } from '../constants/options';
 
-const StudentModal = ({ editingStudent, setShowStudentModal, setEditingStudent, newStudent, setNewStudent, saveStudent }) => {
+const StudentModal = ({ editingStudent, setShowStudentModal, setEditingStudent, newStudent, setNewStudent, saveStudent, faculty }) => {
   return (
     <div className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center p-4">
       <div className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 w-full max-w-3xl rounded-[3rem] shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
@@ -69,6 +69,56 @@ const StudentModal = ({ editingStudent, setShowStudentModal, setEditingStudent, 
                 <option value="">Select Time</option>
                 {TIME_SLOTS.map(time => <option key={time} value={time}>{time}</option>)}
               </select>
+            </div>
+          </div>
+          {/* Inside src/components/StudentModal.jsx - Add this right next to your batch timings or course selector drops */}
+          <div className="space-y-2">
+            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1">
+              Assign Faculty Mentors (Select Multiple)
+            </label>
+            <div className="bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-2xl p-4 space-y-2.5 max-h-40 overflow-y-auto">
+              {faculty && faculty.map(f => {
+                const isChecked = (newStudent.assignedFacultyIds || []).includes(f.id);
+
+                return (
+                  <label key={f.id} className="flex items-center gap-3 cursor-pointer group">
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() => {
+                        const currentIds = newStudent.assignedFacultyIds || [];
+                        const currentNames = newStudent.assignedFacultyNames || [];
+
+                        let updatedIds;
+                        let updatedNames;
+
+                        if (currentIds.includes(f.id)) {
+                          updatedIds = currentIds.filter(id => id !== f.id);
+                          updatedNames = currentNames.filter(name => name !== f.name);
+                        } else {
+                          updatedIds = [...currentIds, f.id];
+                          updatedNames = [...currentNames, f.name];
+                        }
+
+                        setNewStudent({
+                          ...newStudent,
+                          assignedFacultyIds: updatedIds,
+                          assignedFacultyNames: updatedNames
+                        });
+                      }}
+                      className="w-4 h-4 rounded text-indigo-600 border-gray-300 focus:ring-indigo-500 dark:bg-gray-900 dark:border-gray-700"
+                    />
+                    <div className="flex flex-col">
+                      <span className="text-xs font-bold text-gray-700 dark:text-gray-200 group-hover:text-indigo-500 transition-colors">
+                        {f.name}
+                      </span>
+                      <span className="text-[9px] text-gray-400 uppercase tracking-wider">
+                        {f.designation} — {f.subjects?.join(', ')}
+                      </span>
+                    </div>
+                  </label>
+                );
+              })}
             </div>
           </div>
 

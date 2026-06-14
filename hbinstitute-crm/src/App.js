@@ -210,7 +210,10 @@ const App = () => {
       if (editingStudent) {
         const studentDoc = doc(db, 'artifacts', appId, 'public', 'data', 'students', editingStudent);
         const existingStudent = students.find(s => s.id === editingStudent);
-        const updates = { ...newStudent, joiningDate: Timestamp.fromDate(new Date(newStudent.joiningDate)) };
+        const updates = {
+          ...newStudent, joiningDate: Timestamp.fromDate(new Date(newStudent.joiningDate)), assignedFacultyIds: newStudent.assignedFacultyIds || [],
+          assignedFacultyNames: newStudent.assignedFacultyNames || []
+        };
 
         if (existingStudent && existingStudent.status !== newStudent.status) {
           updates.statusUpdatedAt = serverTimestamp();
@@ -249,7 +252,9 @@ const App = () => {
     setEditingStudent(student.id);
     setNewStudent({
       name: student.name || '', mobile: student.mobile || '', course: student.course || '', batchTo: student.batchTo || '', batchFrom: student.batchFrom || '', status: student.status || 'Active', totalFee: student.totalFee || '', discount: student.discount || '',
-      joiningDate: student.joiningDate?.seconds ? new Date(student.joiningDate.seconds * 1000).toISOString().split('T')[0] : ''
+      joiningDate: student.joiningDate?.seconds ? new Date(student.joiningDate.seconds * 1000).toISOString().split('T')[0] : '',
+      assignedFacultyIds: student.assignedFacultyIds || [], // <-- Array Safe
+      assignedFacultyNames: student.assignedFacultyNames || [] // <-- Array Safe
     });
     setShowStudentModal(true);
   };
@@ -328,6 +333,8 @@ const App = () => {
         batchTo: String(additionalDetails.batchTo || 'Not Assigned'),
         joiningDate: Timestamp.fromDate(parsedDate),
         createdAt: serverTimestamp(),
+        assignedFacultyIds: additionalDetails.assignedFacultyIds || [],
+        assignedFacultyNames: additionalDetails.assignedFacultyNames || [],
         statusHistory: {
           Active: parsedDate.toLocaleDateString('en-US', {
             year: 'numeric', month: 'short', day: 'numeric'
@@ -561,9 +568,9 @@ const App = () => {
         await updateDoc(facDocRef, { ...newFaculty });
       } else {
         const facultyCollection = collection(db, 'artifacts', appId, 'public', 'data', 'faculty');
-        await addDoc(facultyCollection, { 
-          ...newFaculty, 
-          createdAt: serverTimestamp() 
+        await addDoc(facultyCollection, {
+          ...newFaculty,
+          createdAt: serverTimestamp()
         });
       }
       closeFacultyModal();
@@ -600,7 +607,7 @@ const App = () => {
     setNewFaculty({ name: '', mobile: '', email: '', designation: '', photoUrl: '', subjects: [] });
   };
 
-  
+
 
   if (authLoading) return <div className="h-screen bg-white dark:bg-gray-950 flex items-center justify-center text-indigo-500 font-bold">Initializing CRM...</div>;
 
@@ -664,7 +671,7 @@ const App = () => {
           {activeTab === 'attendance' && <AttendanceView students={students} attendanceRecords={attendance} saveAttendance={saveAttendance} />}
           {activeTab === 'fees' && <FeesView students={students} feesRecords={fees} saveFeePayment={saveFeePayment} globalMonth={globalMonth} />}
           {activeTab === 'batches' && <BatchesView students={students} />}
-          {activeTab === 'faculty' && <FacultyView faculty={faculty} editFaculty={startEditFaculty} deleteFaculty={deleteFaculty} setIsAddingFaculty={setIsAddingFaculty} />}
+          {activeTab === 'faculty' && <FacultyView faculty={faculty} editFaculty={startEditFaculty} deleteFaculty={deleteFaculty} setIsAddingFaculty={setIsAddingFaculty} students={students} />}
           {activeTab === 'social' && (
             <div className="max-w-3xl mx-auto py-10">
               <div className="bg-indigo-600 p-12 rounded-[3.5rem] text-center mb-8 relative overflow-hidden">
@@ -686,13 +693,14 @@ const App = () => {
       </main>
 
       {isAddingLead && <LeadModal editingLead={editingLead} closeLeadModal={closeLeadModal} handleSaveLead={handleSaveLead} newLead={newLead} setNewLead={setNewLead} />}
-      {showStudentModal && <StudentModal editingStudent={editingStudent} setShowStudentModal={setShowStudentModal} setEditingStudent={setEditingStudent} newStudent={newStudent} setNewStudent={setNewStudent} saveStudent={saveStudent} />}
+      {showStudentModal && <StudentModal editingStudent={editingStudent} setShowStudentModal={setShowStudentModal} setEditingStudent={setEditingStudent} newStudent={newStudent} setNewStudent={setNewStudent} saveStudent={saveStudent} faculty={faculty} />}
       {/* Target rendering injection overlays hooks inside App.js */}
       <ConvertLeadModal
         isOpen={isConvertModalOpen}
         onClose={() => { setIsConvertModalOpen(false); setConversionLead(null); }}
         lead={conversionLead}
         onConfirm={handleExecuteConversion}
+        faculty={faculty} // <-- Ensure this is passed
       />
       {isAddingFaculty && <FacultyModal editingFaculty={editingFaculty} closeFacultyModal={closeFacultyModal} handleSaveFaculty={handleSaveFaculty} newFaculty={newFaculty} setNewFaculty={setNewFaculty} />}
     </div>
