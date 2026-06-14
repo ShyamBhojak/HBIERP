@@ -18,6 +18,8 @@ import AttendanceView from './views/AttendanceView';
 import FeesView from './views/FeesView';
 import ConvertLeadModal from './components/ConvertLeadModal';
 import BatchesView from './views/BatchesView';
+import FacultyView from './views/FacultyView';
+import FacultyModal from './components/FacultyModal';
 
 const App = () => {
   const currentMonth = getCurrentMonthYear();
@@ -42,6 +44,10 @@ const App = () => {
   const [fees, setFees] = useState([]);
   const [conversionLead, setConversionLead] = useState(null);
   const [isConvertModalOpen, setIsConvertModalOpen] = useState(false);
+  const [faculty, setFaculty] = useState([]);
+  const [isAddingFaculty, setIsAddingFaculty] = useState(false);
+  const [editingFaculty, setEditingFaculty] = useState(null);
+  const [newFaculty, setNewFaculty] = useState({ name: '', mobile: '', email: '', designation: '', subjects: [] });
 
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('theme');
@@ -365,7 +371,7 @@ const App = () => {
     }
   };
 
-const updateLeadStatus = async (leadId, currentStatuses = [], clickedStatus) => {
+  const updateLeadStatus = async (leadId, currentStatuses = [], clickedStatus) => {
     try {
       const statusArray = Array.isArray(currentStatuses) ? currentStatuses : [currentStatuses];
       let updatedStatuses;
@@ -395,13 +401,13 @@ const updateLeadStatus = async (leadId, currentStatuses = [], clickedStatus) => 
           updates.convertedAt = deleteField();
         }
       }
-      
+
       updates.status = updatedStatuses;
       await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'leads', leadId), updates);
-    } catch (e) { 
-      console.error("Inquiry status history patch sync exception:", e); 
+    } catch (e) {
+      console.error("Inquiry status history patch sync exception:", e);
     }
-  };  
+  };
 
   const updateLeadRemarks = async (leadId, val) => {
     try { await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'leads', leadId), { remarks: val }); } catch (e) { console.error(e); }
@@ -536,6 +542,64 @@ const updateLeadStatus = async (leadId, currentStatuses = [], clickedStatus) => 
     else if (activeTab === 'students') exportToCSV(filteredStudents, 'HB_Students');
     else alert("Nothing to export.");
   };
+  useEffect(() => {
+    if (!user) return;
+    const facultyCollection = collection(db, 'artifacts', appId, 'public', 'data', 'faculty');
+    return onSnapshot(facultyCollection, (snapshot) => {
+      setFaculty(snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      })));
+    }, (err) => console.error("Faculty Sync Error:", err));
+  }, [user]);
+  const handleSaveFaculty = async (e) => {
+    e.preventDefault();
+    try {
+      const { doc, addDoc, collection } = await import('firebase/firestore');
+      if (editingFaculty) {
+        const facDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'faculty', editingFaculty);
+        await updateDoc(facDocRef, { ...newFaculty });
+      } else {
+        const facultyCollection = collection(db, 'artifacts', appId, 'public', 'data', 'faculty');
+        await addDoc(facultyCollection, { 
+          ...newFaculty, 
+          createdAt: serverTimestamp() 
+        });
+      }
+      closeFacultyModal();
+    } catch (err) {
+      console.error("Faculty operational execution matrix crash:", err);
+    }
+  };
+
+  const startEditFaculty = (member) => {
+    setEditingFaculty(member.id);
+    setNewFaculty({
+      name: member.name || '',
+      mobile: member.mobile || '',
+      email: member.email || '',
+      designation: member.designation || '',
+      photoUrl: member.photoUrl || '', // <-- ADD THIS LINE
+      subjects: member.subjects || []
+    });
+    setIsAddingFaculty(true);
+  };
+
+  const deleteFaculty = async (id) => {
+    if (!window.confirm("Are you sure you want to permanently remove this instructor account file?")) return;
+    try {
+      await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'faculty', id));
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const closeFacultyModal = () => {
+    setIsAddingFaculty(false);
+    setEditingFaculty(null);
+    setNewFaculty({ name: '', mobile: '', email: '', designation: '', photoUrl: '', subjects: [] });
+  };
+
   
 
   if (authLoading) return <div className="h-screen bg-white dark:bg-gray-950 flex items-center justify-center text-indigo-500 font-bold">Initializing CRM...</div>;
@@ -600,6 +664,7 @@ const updateLeadStatus = async (leadId, currentStatuses = [], clickedStatus) => 
           {activeTab === 'attendance' && <AttendanceView students={students} attendanceRecords={attendance} saveAttendance={saveAttendance} />}
           {activeTab === 'fees' && <FeesView students={students} feesRecords={fees} saveFeePayment={saveFeePayment} globalMonth={globalMonth} />}
           {activeTab === 'batches' && <BatchesView students={students} />}
+          {activeTab === 'faculty' && <FacultyView faculty={faculty} editFaculty={startEditFaculty} deleteFaculty={deleteFaculty} setIsAddingFaculty={setIsAddingFaculty} />}
           {activeTab === 'social' && (
             <div className="max-w-3xl mx-auto py-10">
               <div className="bg-indigo-600 p-12 rounded-[3.5rem] text-center mb-8 relative overflow-hidden">
@@ -629,6 +694,7 @@ const updateLeadStatus = async (leadId, currentStatuses = [], clickedStatus) => 
         lead={conversionLead}
         onConfirm={handleExecuteConversion}
       />
+      {isAddingFaculty && <FacultyModal editingFaculty={editingFaculty} closeFacultyModal={closeFacultyModal} handleSaveFaculty={handleSaveFaculty} newFaculty={newFaculty} setNewFaculty={setNewFaculty} />}
     </div>
   );
 };
