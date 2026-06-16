@@ -20,6 +20,8 @@ import ConvertLeadModal from './components/ConvertLeadModal';
 import BatchesView from './views/BatchesView';
 import FacultyView from './views/FacultyView';
 import FacultyModal from './components/FacultyModal';
+import AssignmentsView from './views/AssignmentsView';
+import AssignmentModal from './components/AssignmentModal';
 
 const App = () => {
   const currentMonth = getCurrentMonthYear();
@@ -48,6 +50,8 @@ const App = () => {
   const [isAddingFaculty, setIsAddingFaculty] = useState(false);
   const [editingFaculty, setEditingFaculty] = useState(null);
   const [newFaculty, setNewFaculty] = useState({ name: '', mobile: '', email: '', designation: '', subjects: [] });
+  const [assignments, setAssignments] = useState([]);
+  const [isAddingAssignment, setIsAddingAssignment] = useState(false);
 
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('theme');
@@ -607,7 +611,51 @@ const App = () => {
     setNewFaculty({ name: '', mobile: '', email: '', designation: '', photoUrl: '', subjects: [] });
   };
 
+  // Assignment Section Useffect for firebase snapshot
+  useEffect(() => {
+    if (!user) return;
+    const assignmentsCollection = collection(db, 'artifacts', appId, 'public', 'data', 'assignments');
+    return onSnapshot(assignmentsCollection, (snapshot) => {
+      setAssignments(snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      })));
+    }, (err) => console.error("Assignment Stream Exception Fail:", err));
+  }, [user]);
 
+  // Assignment Save Handler
+  const handleSaveAssignment = async (assignmentPayload) => {
+    try {
+      const assignmentsCollection = collection(db, 'artifacts', appId, 'public', 'data', 'assignments');
+      await addDoc(assignmentsCollection, {
+        ...assignmentPayload,
+        createdAt: serverTimestamp()
+      });
+      setIsAddingAssignment(false);
+    } catch (e) {
+      console.error("Critical Assignment Write Exception logged:", e);
+    }
+  };
+
+  const updateSubmissionStatus = async (assignmentId, studentId, nextStatus) => {
+    try {
+      const assignmentDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'assignments', assignmentId);
+      await updateDoc(assignmentDocRef, {
+        [`submissions.${studentId}`]: nextStatus
+      });
+    } catch (e) {
+      console.error("Submission Status Patch Sync Failed:", e);
+    }
+  };
+
+  const deleteAssignment = async (id) => {
+    if (!window.confirm("Are you sure you want to completely archive and remove this assignment task record?")) return;
+    try {
+      await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'assignments', id));
+    } catch (e) {
+      console.error(e);
+    }
+  };
 
   if (authLoading) return <div className="h-screen bg-white dark:bg-gray-950 flex items-center justify-center text-indigo-500 font-bold">Initializing CRM...</div>;
 
@@ -672,6 +720,7 @@ const App = () => {
           {activeTab === 'fees' && <FeesView students={students} feesRecords={fees} saveFeePayment={saveFeePayment} globalMonth={globalMonth} />}
           {activeTab === 'batches' && <BatchesView students={students} />}
           {activeTab === 'faculty' && <FacultyView faculty={faculty} editFaculty={startEditFaculty} deleteFaculty={deleteFaculty} setIsAddingFaculty={setIsAddingFaculty} students={students} />}
+          {activeTab === 'assignments' && <AssignmentsView assignments={assignments} students={students} deleteAssignment={deleteAssignment} setIsAddingAssignment={setIsAddingAssignment} updateSubmissionStatus={updateSubmissionStatus} />}
           {activeTab === 'social' && (
             <div className="max-w-3xl mx-auto py-10">
               <div className="bg-indigo-600 p-12 rounded-[3.5rem] text-center mb-8 relative overflow-hidden">
@@ -703,6 +752,7 @@ const App = () => {
         faculty={faculty} // <-- Ensure this is passed
       />
       {isAddingFaculty && <FacultyModal editingFaculty={editingFaculty} closeFacultyModal={closeFacultyModal} handleSaveFaculty={handleSaveFaculty} newFaculty={newFaculty} setNewFaculty={setNewFaculty} />}
+      {isAddingAssignment && <AssignmentModal closeAssignmentModal={() => setIsAddingAssignment(false)} handleSaveAssignment={handleSaveAssignment} /> }
     </div>
   );
 };
