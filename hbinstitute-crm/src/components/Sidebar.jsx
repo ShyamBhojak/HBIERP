@@ -1,9 +1,9 @@
 import React from 'react';
 import { signOut } from 'firebase/auth';
 import { auth } from '../config/firebase';
-import { 
-  LayoutDashboard, Users, User, CheckCircle2, TrendingUp, 
-  Calendar, BookOpen, Megaphone, ChevronRight, ChevronLeft, LogOut 
+import {
+  LayoutDashboard, Users, User, CheckCircle2, TrendingUp,
+  Calendar, BookOpen, Megaphone, ChevronRight, ChevronLeft, LogOut, MessageSquare
 } from 'lucide-react';
 
 const Sidebar = ({ activeTab, setActiveTab, isCollapsed, setIsCollapsed, setIsMobileMenuOpen, user }) => {
@@ -16,8 +16,8 @@ const Sidebar = ({ activeTab, setActiveTab, isCollapsed, setIsCollapsed, setIsMo
     { id: 'batches', icon: Calendar, label: 'Batches' },
     { id: 'faculty', icon: Users, label: 'Faculty' },
     { id: 'assignments', icon: BookOpen, label: 'Assignments' },
-    { id: 'social', icon: Megaphone, label: 'Social Hub' }
-  ];
+    { id: 'social', icon: Megaphone, label: 'Social Hub' },
+    { id: 'session-updates', label: 'Session Logs', icon: MessageSquare }];
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
@@ -39,11 +39,10 @@ const Sidebar = ({ activeTab, setActiveTab, isCollapsed, setIsCollapsed, setIsMo
                 setActiveTab(item.id);
                 setIsMobileMenuOpen(false);
               }}
-              className={`w-full flex items-center gap-4 px-4 py-4 rounded-2xl transition-all ${
-                activeTab === item.id
+              className={`w-full flex items-center gap-4 px-4 py-4 rounded-2xl transition-all ${activeTab === item.id
                   ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20'
                   : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-300'
-              } ${isCollapsed ? 'justify-center' : ''}`}
+                } ${isCollapsed ? 'justify-center' : ''}`}
             >
               <item.icon size={22} />
               {!isCollapsed && <span className="font-bold text-sm">{item.label}</span>}

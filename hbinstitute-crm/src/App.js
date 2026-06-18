@@ -22,6 +22,8 @@ import FacultyView from './views/FacultyView';
 import FacultyModal from './components/FacultyModal';
 import AssignmentsView from './views/AssignmentsView';
 import AssignmentModal from './components/AssignmentModal';
+import SessionUpdatesView from './views/SessionUpdatesView';
+import SessionUpdateModal from './components/SessionUpdateModal';
 
 const App = () => {
   const currentMonth = getCurrentMonthYear();
@@ -52,6 +54,8 @@ const App = () => {
   const [newFaculty, setNewFaculty] = useState({ name: '', mobile: '', email: '', designation: '', subjects: [] });
   const [assignments, setAssignments] = useState([]);
   const [isAddingAssignment, setIsAddingAssignment] = useState(false);
+  const [sessionUpdates, setSessionUpdates] = useState([]);
+  const [isAddingSession, setIsAddingSession] = useState(false);
 
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('theme');
@@ -315,19 +319,21 @@ const App = () => {
     try {
       const { setDoc, doc, updateDoc, serverTimestamp, Timestamp } = await import('firebase/firestore');
 
-      const studentId = `student_${Date.now()}`;
+      const studentId = `hbi_${String(conversionLead.id)}`; // Unique student ID based on lead ID and timestamp
       const parsedDate = new Date(additionalDetails.joiningDate);
       const targetMonth = parsedDate.toLocaleString('default', { month: 'long', year: 'numeric' });
 
       const cleanFee = String(additionalDetails.totalFee || '0').replace(/[^0-9]/g, '');
       const cleanDiscount = String(additionalDetails.discount || '0').replace(/[^0-9]/g, '');
 
+      const leadMobileNumber = conversionLead.mobile || conversionLead.phone || conversionLead.contact || 'N/A';
+
       // 1. Compile the student registration profile payload
       const studentPayload = {
         id: studentId,
         leadId: String(conversionLead.id),
         name: String(conversionLead.name),
-        mobile: String(conversionLead.mobile),
+        mobile: String(leadMobileNumber),
         course: String(conversionLead.course || 'N/A'),
         status: 'Active',
         month: String(targetMonth),
@@ -657,6 +663,44 @@ const App = () => {
     }
   };
 
+  // SESSION UPDATES SECTION
+  // FIRESTORE LISTENER FOR SESSION UPDATES
+  useEffect(() => {
+    if (!user) return;
+    const sessionsCollection = collection(db, 'artifacts', appId, 'public', 'data', 'session_updates');
+    return onSnapshot(sessionsCollection, (snapshot) => {
+      setSessionUpdates(snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
+    }, (err) => console.error("Session Update Sync Fallback Fail:", err));
+  }, [user]);
+
+  // HANDLNG SESSION UPDATE CREATION
+  const handleSaveSessionUpdate = async (sessionPayload) => {
+    try {
+      const sessionsCollection = collection(db, 'artifacts', appId, 'public', 'data', 'session_updates');
+      await addDoc(sessionsCollection, {
+        ...sessionPayload,
+        createdAt: serverTimestamp()
+      });
+      setIsAddingSession(false);
+    } catch (err) {
+      console.error("Critical session updates execution failure:", err);
+    }
+  };
+
+  const deleteSessionUpdate = async (id) => {
+    if (!window.confirm("Are you sure you want to remove this session entry log from the archive timeline?")) return;
+    try {
+      await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'session_updates', id));
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+
+
   if (authLoading) return <div className="h-screen bg-white dark:bg-gray-950 flex items-center justify-center text-indigo-500 font-bold">Initializing CRM...</div>;
 
   if (!user) return (
@@ -721,6 +765,7 @@ const App = () => {
           {activeTab === 'batches' && <BatchesView students={students} />}
           {activeTab === 'faculty' && <FacultyView faculty={faculty} editFaculty={startEditFaculty} deleteFaculty={deleteFaculty} setIsAddingFaculty={setIsAddingFaculty} students={students} />}
           {activeTab === 'assignments' && <AssignmentsView assignments={assignments} students={students} deleteAssignment={deleteAssignment} setIsAddingAssignment={setIsAddingAssignment} updateSubmissionStatus={updateSubmissionStatus} />}
+          {activeTab === 'session-updates' && <SessionUpdatesView sessionUpdates={sessionUpdates} faculty={faculty} setIsAddingSession={setIsAddingSession} deleteSessionUpdate={deleteSessionUpdate} />}
           {activeTab === 'social' && (
             <div className="max-w-3xl mx-auto py-10">
               <div className="bg-indigo-600 p-12 rounded-[3.5rem] text-center mb-8 relative overflow-hidden">
@@ -752,7 +797,15 @@ const App = () => {
         faculty={faculty} // <-- Ensure this is passed
       />
       {isAddingFaculty && <FacultyModal editingFaculty={editingFaculty} closeFacultyModal={closeFacultyModal} handleSaveFaculty={handleSaveFaculty} newFaculty={newFaculty} setNewFaculty={setNewFaculty} />}
-      {isAddingAssignment && <AssignmentModal closeAssignmentModal={() => setIsAddingAssignment(false)} handleSaveAssignment={handleSaveAssignment} /> }
+      {isAddingAssignment && <AssignmentModal closeAssignmentModal={() => setIsAddingAssignment(false)} handleSaveAssignment={handleSaveAssignment} />}
+      {isAddingSession && (
+        <SessionUpdateModal
+          closeSessionModal={() => setIsAddingSession(false)}
+          handleSaveSession={handleSaveSessionUpdate}
+          faculty={faculty}
+          students={students}
+        />
+      )}
     </div>
   );
 };
