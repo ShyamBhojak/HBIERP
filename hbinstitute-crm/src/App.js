@@ -56,6 +56,8 @@ const App = () => {
   const [isAddingAssignment, setIsAddingAssignment] = useState(false);
   const [sessionUpdates, setSessionUpdates] = useState([]);
   const [isAddingSession, setIsAddingSession] = useState(false);
+  const [editingSession, setEditingSession] = useState(null);
+  const [currentSessionData, setCurrentSessionData] = useState({ facultyId: '', course: '', batchSlot: '', topicsCovered: '', date: '' });
 
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('theme');
@@ -319,7 +321,7 @@ const App = () => {
     try {
       const { setDoc, doc, updateDoc, serverTimestamp, Timestamp } = await import('firebase/firestore');
 
-      const studentId = `hbi_${String(conversionLead.id)}`; // Unique student ID based on lead ID and timestamp
+      const studentId = String(conversionLead.id); // Unique student ID based on lead ID and timestamp
       const parsedDate = new Date(additionalDetails.joiningDate);
       const targetMonth = parsedDate.toLocaleString('default', { month: 'long', year: 'numeric' });
 
@@ -679,16 +681,56 @@ const App = () => {
   // HANDLNG SESSION UPDATE CREATION
   const handleSaveSessionUpdate = async (sessionPayload) => {
     try {
-      const sessionsCollection = collection(db, 'artifacts', appId, 'public', 'data', 'session_updates');
-      await addDoc(sessionsCollection, {
-        ...sessionPayload,
-        createdAt: serverTimestamp()
-      });
-      setIsAddingSession(false);
+      const { collection, addDoc, doc, updateDoc, serverTimestamp } = await import('firebase/firestore');
+
+      if (editingSession) {
+        const sessionDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'session_updates', editingSession);
+        await updateDoc(sessionDocRef, {
+          facultyId: sessionPayload.facultyId,
+          facultyName: sessionPayload.facultyName,
+          course: sessionPayload.course,
+          batchSlot: sessionPayload.batchSlot,
+          topicsCovered: sessionPayload.topicsCovered,
+          date: sessionPayload.date
+        });
+      } else {
+        const sessionsCollection = collection(db, 'artifacts', appId, 'public', 'data', 'session_updates');
+        await addDoc(sessionsCollection, {
+          ...sessionPayload,
+          createdAt: serverTimestamp()
+        });
+      }
+      closeSessionModal();
     } catch (err) {
       console.error("Critical session updates execution failure:", err);
     }
   };
+
+  // HANDLING SESSION UPDATE EDITING
+  const startEditSession = (session) => {
+    setEditingSession(session.id);
+    // Inside your startEditSession handler in App.js:
+    setCurrentSessionData({
+      facultyId: session.facultyId || '',
+      course: session.course || '',
+      batchSlot: session.batchSlot || '',
+      topicsCovered: session.topicsCovered || '',
+      date: session.date || '',
+      assignedStudentIds: session.assignedStudentIds || [], // Array Init
+      assignedStudentNames: session.assignedStudentNames || [] // Array Init
+    });
+
+    // Inside your closeSessionModal handler in App.js:
+    // setCurrentSessionData({ facultyId: '', course: '', batchSlot: '', topicsCovered: '', date: '', assignedStudentIds: [], assignedStudentNames: [] });
+    setIsAddingSession(true);
+  };
+
+  const closeSessionModal = () => {
+    setIsAddingSession(false);
+    setEditingSession(null);
+    setCurrentSessionData({ facultyId: '', course: '', batchSlot: '', topicsCovered: '', date: '' });
+  };
+  // HANDLING SESSION UPDATE DELETION
 
   const deleteSessionUpdate = async (id) => {
     if (!window.confirm("Are you sure you want to remove this session entry log from the archive timeline?")) return;
@@ -765,7 +807,7 @@ const App = () => {
           {activeTab === 'batches' && <BatchesView students={students} />}
           {activeTab === 'faculty' && <FacultyView faculty={faculty} editFaculty={startEditFaculty} deleteFaculty={deleteFaculty} setIsAddingFaculty={setIsAddingFaculty} students={students} />}
           {activeTab === 'assignments' && <AssignmentsView assignments={assignments} students={students} deleteAssignment={deleteAssignment} setIsAddingAssignment={setIsAddingAssignment} updateSubmissionStatus={updateSubmissionStatus} />}
-          {activeTab === 'session-updates' && <SessionUpdatesView sessionUpdates={sessionUpdates} faculty={faculty} setIsAddingSession={setIsAddingSession} deleteSessionUpdate={deleteSessionUpdate} />}
+          {activeTab === 'session-updates' && <SessionUpdatesView sessionUpdates={sessionUpdates} faculty={faculty} setIsAddingSession={setIsAddingSession} deleteSessionUpdate={deleteSessionUpdate} startEditSession={startEditSession} />}
           {activeTab === 'social' && (
             <div className="max-w-3xl mx-auto py-10">
               <div className="bg-indigo-600 p-12 rounded-[3.5rem] text-center mb-8 relative overflow-hidden">
@@ -800,10 +842,13 @@ const App = () => {
       {isAddingAssignment && <AssignmentModal closeAssignmentModal={() => setIsAddingAssignment(false)} handleSaveAssignment={handleSaveAssignment} />}
       {isAddingSession && (
         <SessionUpdateModal
-          closeSessionModal={() => setIsAddingSession(false)}
+          closeSessionModal={closeSessionModal}
           handleSaveSession={handleSaveSessionUpdate}
           faculty={faculty}
           students={students}
+          editingSession={editingSession}
+          currentSessionData={currentSessionData}
+          setCurrentSessionData={setCurrentSessionData}
         />
       )}
     </div>

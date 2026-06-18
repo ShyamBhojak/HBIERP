@@ -574,7 +574,7 @@ const downloadStudentStatementPDF = (student, totalFee, paid, balance) => {
                   <div className="p-5 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
                     <div>
                       <h3 className="text-lg font-bold text-gray-900 dark:text-white">{student.name}</h3>
-                      <p className="text-sm text-gray-500">ID: {student.id.slice(0,12).toUpperCase()}</p>
+                      <p className="text-sm text-gray-500">ID: {student.id.slice(0,8).toUpperCase()}</p>
                     </div>
                     <div className="flex flex-col items-end gap-1.5">
                       <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${student.status === 'Active' ? 'bg-green-100 text-green-700 dark:bg-green-500/10 dark:text-green-400' : student.status === 'Completed' ? 'bg-blue-100 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400' : student.status === 'Dropped' ? 'bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-400' : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400'}`}>{student.status || 'Active'}</span>
