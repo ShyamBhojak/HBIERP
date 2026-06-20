@@ -2,6 +2,7 @@ import React from 'react';
 import { Calendar, Users, MapPin, CheckCircle2, X, TrendingUp } from 'lucide-react';
 
 const DashboardView = ({ stats, globalMonth, setGlobalMonth, monthOptions, students, setSelectedStatuses, setActiveTab, setSelectedStatus }) => {
+
   const statCards = [
     {
       label: 'Total Enquiries', value: stats.total, icon: Users, color: 'text-blue-400', bg: 'bg-blue-400/5',

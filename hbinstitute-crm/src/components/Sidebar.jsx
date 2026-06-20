@@ -3,7 +3,7 @@ import { signOut } from 'firebase/auth';
 import { auth } from '../config/firebase';
 import {
   LayoutDashboard, Users, User, CheckCircle2, TrendingUp,
-  Calendar, BookOpen, Megaphone, ChevronRight, ChevronLeft, LogOut, MessageSquare
+  Calendar, BookOpen,ChevronRight, ChevronLeft, LogOut, MessageSquare
 } from 'lucide-react';
 
 const Sidebar = ({ activeTab, setActiveTab, isCollapsed, setIsCollapsed, setIsMobileMenuOpen, user }) => {
@@ -15,9 +15,9 @@ const Sidebar = ({ activeTab, setActiveTab, isCollapsed, setIsCollapsed, setIsMo
     { id: 'fees', icon: TrendingUp, label: 'Fees' },
     { id: 'batches', icon: Calendar, label: 'Batches' },
     { id: 'faculty', icon: Users, label: 'Faculty' },
+    { id: 'session-updates', label: 'Session Logs', icon: MessageSquare },
     { id: 'assignments', icon: BookOpen, label: 'Assignments' },
-    { id: 'social', icon: Megaphone, label: 'Social Hub' },
-    { id: 'session-updates', label: 'Session Logs', icon: MessageSquare }];
+  ];
 
   return (
     <div className="h-full flex flex-col overflow-hidden">

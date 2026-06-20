@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, serverTimestamp, deleteField, Timestamp } from 'firebase/firestore';
 import { onAuthStateChanged, signInWithCustomToken, signInWithPopup, signInAnonymously } from 'firebase/auth';
-import { BookOpen, Menu, Sun, Moon, Download, Plus, Megaphone } from 'lucide-react';
+import { BookOpen, Menu, Sun, Moon, Download, Plus } from 'lucide-react';
 
 import { auth, db, googleProvider, appId } from './config/firebase';
 import { COURSES, PLATFORMS } from './constants/options';
@@ -383,7 +383,7 @@ const App = () => {
       alert("Conversion pipeline write failed. Check dev logs.");
     }
   };
-
+  
   const deleteLead = async (id) => {
     if (window.confirm("Are you sure you want to delete this inquiry?")) {
       try { await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'leads', id)); } catch (e) { console.error(e); }
@@ -808,23 +808,6 @@ const App = () => {
           {activeTab === 'faculty' && <FacultyView faculty={faculty} editFaculty={startEditFaculty} deleteFaculty={deleteFaculty} setIsAddingFaculty={setIsAddingFaculty} students={students} />}
           {activeTab === 'assignments' && <AssignmentsView assignments={assignments} students={students} deleteAssignment={deleteAssignment} setIsAddingAssignment={setIsAddingAssignment} updateSubmissionStatus={updateSubmissionStatus} />}
           {activeTab === 'session-updates' && <SessionUpdatesView sessionUpdates={sessionUpdates} faculty={faculty} setIsAddingSession={setIsAddingSession} deleteSessionUpdate={deleteSessionUpdate} startEditSession={startEditSession} />}
-          {activeTab === 'social' && (
-            <div className="max-w-3xl mx-auto py-10">
-              <div className="bg-indigo-600 p-12 rounded-[3.5rem] text-center mb-8 relative overflow-hidden">
-                <Megaphone size={56} className="mx-auto mb-6" />
-                <h2 className="text-4xl font-black italic tracking-tighter uppercase mb-2 text-white">Social Hub</h2>
-                <p className="text-indigo-100 font-bold uppercase tracking-[0.3em] text-[10px]">Canva Content & Post Context</p>
-              </div>
-              <div className="grid gap-6">
-                <div className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-8 rounded-[2.5rem]">
-                  <h3 className="text-xs font-black text-indigo-400 uppercase tracking-widest mb-4">Post Idea of the Day</h3>
-                  <div className="p-6 bg-white dark:bg-gray-950 rounded-2xl border-l-4 border-indigo-600 border border-gray-200 dark:border-gray-800">
-                    <p className="text-gray-300 leading-relaxed font-medium">"Struggling with complex code? 💻 At H.B.INSTITUTE, we turn theory into technology. Join our dynamic batches starting this Monday! 🚀 #HBInstitute #RajkotTech"</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       </main>
 
