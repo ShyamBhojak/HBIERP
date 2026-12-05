@@ -1,7 +1,7 @@
 /* global __initial_auth_token */
 import React, { useState, useEffect, useMemo } from 'react';
-import { collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, serverTimestamp, deleteField, Timestamp } from 'firebase/firestore';
-import { onAuthStateChanged, signInWithCustomToken, signInWithPopup, signInAnonymously } from 'firebase/auth';
+import { collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, serverTimestamp, deleteField, Timestamp, writeBatch } from 'firebase/firestore';
+import { onAuthStateChanged, signInWithCustomToken, signInWithPopup } from 'firebase/auth';
 import { BookOpen, Menu, Sun, Moon, Download, Plus } from 'lucide-react';
 
 import { auth, db, googleProvider, appId } from './config/firebase';
@@ -29,6 +29,7 @@ const App = () => {
   const currentMonth = getCurrentMonthYear();
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState('');
   const [activeTab, setActiveTab] = useState('dashboard');
   const [leads, setLeads] = useState([]);
   const [students, setStudents] = useState([]);
@@ -79,18 +80,28 @@ const App = () => {
 
   const [newLead, setNewLead] = useState({ name: '', course: COURSES[0], phone: '', priority: 'Medium', remarks: '', source: PLATFORMS[0] });
   const [showStudentModal, setShowStudentModal] = useState(false);
-  const [newStudent, setNewStudent] = useState({ name: '', mobile: '', course: '', batchFrom: '', batchTo: '', joiningDate: '' });
+  const [newStudent, setNewStudent] = useState({ name: '', mobile: '', course: '', batchFrom: '', batchTo: '', joiningDate: '', status: 'Active', totalFee: '', discount: '', assignedFacultyIds: [], assignedFacultyNames: [] });
+
+  const resetStudentForm = () => setNewStudent({
+    name: '', mobile: '', course: '', batchFrom: '', batchTo: '', joiningDate: '',
+    status: 'Active', totalFee: '', discount: '', assignedFacultyIds: [], assignedFacultyNames: []
+  });
+
+  const closeStudentModal = () => {
+    setShowStudentModal(false);
+    setEditingStudent(null);
+    resetStudentForm();
+  };
 
   useEffect(() => {
     const initAuth = async () => {
       try {
         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
           await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
         }
       } catch (error) {
         console.error(error);
+        setAuthError('Could not restore your sign-in session. Please sign in again.');
       } finally {
         setAuthLoading(false);
       }
@@ -211,17 +222,29 @@ const App = () => {
         await addDoc(leadsCollection, { ...newLead, status: ['Inquiry'], createdAt: serverTimestamp(), userId: user.uid });
       }
       closeLeadModal();
-    } catch (e) { console.error(e); }
+    } catch (e) {
+      console.error('Inquiry save failed:', e);
+      window.alert('Could not save this inquiry. Please check your connection and try again.');
+    }
   };
 
   const saveStudent = async () => {
+    if (!newStudent.name?.trim() || !newStudent.mobile?.trim() || !newStudent.course || !newStudent.joiningDate) {
+      window.alert('Please complete the student name, mobile number, course, and joining date.');
+      return;
+    }
+    const joiningDate = new Date(`${newStudent.joiningDate}T00:00:00`);
+    if (Number.isNaN(joiningDate.getTime())) {
+      window.alert('Please enter a valid joining date.');
+      return;
+    }
     try {
       const studentsCollection = collection(db, 'artifacts', appId, 'public', 'data', 'students');
       if (editingStudent) {
         const studentDoc = doc(db, 'artifacts', appId, 'public', 'data', 'students', editingStudent);
         const existingStudent = students.find(s => s.id === editingStudent);
         const updates = {
-          ...newStudent, joiningDate: Timestamp.fromDate(new Date(newStudent.joiningDate)), assignedFacultyIds: newStudent.assignedFacultyIds || [],
+          ...newStudent, joiningDate: Timestamp.fromDate(joiningDate), assignedFacultyIds: newStudent.assignedFacultyIds || [],
           assignedFacultyNames: newStudent.assignedFacultyNames || []
         };
 
@@ -235,15 +258,16 @@ const App = () => {
         await updateDoc(studentDoc, updates);
       } else {
         await addDoc(studentsCollection, {
-          ...newStudent, joiningDate: Timestamp.fromDate(new Date(newStudent.joiningDate)),
+          ...newStudent, joiningDate: Timestamp.fromDate(joiningDate),
           createdAt: serverTimestamp(), status: newStudent.status || 'Active', statusUpdatedAt: serverTimestamp(),
           statusHistory: { [newStudent.status || 'Active']: new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }
         });
       }
-      setShowStudentModal(false);
-      setEditingStudent(null);
-      setNewStudent({ name: '', mobile: '', course: '', batchFrom: '', batchTo: '', joiningDate: '', status: 'Active', totalFee: '', discount: '' });
-    } catch (e) { console.error(e); }
+      closeStudentModal();
+    } catch (e) {
+      console.error('Student save failed:', e);
+      window.alert('Could not save this student. Please check your connection and try again.');
+    }
   };
 
   const startEdit = (lead) => {
@@ -273,39 +297,30 @@ const App = () => {
     if (!window.confirm('Are you sure you want to delete this student record? This will reset their inquiry conversion status.')) return;
 
     try {
-      const { deleteDoc, doc, updateDoc, deleteField } = await import('firebase/firestore');
-
-      // 1. Find the target student object in your local state array to grab their leadId link
       const studentToRemoval = students.find(s => s.id === id);
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'artifacts', appId, 'public', 'data', 'students', id));
 
-      // 2. Execute the primary removal of the student document file
-      await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', id));
-
-      // 3. SYNCHRONIZATION STEP: If this student came from a converted lead pipeline, patch the lead
       if (studentToRemoval && studentToRemoval.leadId) {
         const originalLead = leads.find(l => l.id === studentToRemoval.leadId);
 
         if (originalLead) {
           const currentStatuses = Array.isArray(originalLead.status) ? originalLead.status : [originalLead.status];
-
-          // Cleanly filter out 'Converted' from the tracking array array list
           const restoredStatuses = currentStatuses.filter(st => st !== 'Converted');
-
           const leadDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'leads', studentToRemoval.leadId);
-
-          // Reset the lead states and clear out the execution timestamp map path
-          await updateDoc(leadDocRef, {
+          batch.update(leadDocRef, {
             status: restoredStatuses,
-            convertedAt: deleteField(),             // Wipes out conversion timestamp completely
-            [`statusHistory.Converted`]: deleteField() // Strips out the history log tracker key path
+            convertedAt: deleteField(),
+            [`statusHistory.Converted`]: deleteField()
           });
         }
       }
 
+      await batch.commit();
       alert("Student profile removed successfully. Inquiry conversion trigger has been reset!");
     } catch (e) {
-      console.error("Critical Student Deletion Sync Failure Exception:", e);
-      alert("Failed to sync status during deletion. Check dev console logs.");
+      console.error("Student deletion transaction failed:", e);
+      window.alert("Could not remove this student. No changes were saved; please try again.");
     }
   };
 
@@ -319,10 +334,12 @@ const App = () => {
     if (!conversionLead) return;
 
     try {
-      const { setDoc, doc, updateDoc, serverTimestamp, Timestamp } = await import('firebase/firestore');
-
       const studentId = String(conversionLead.id); // Unique student ID based on lead ID and timestamp
-      const parsedDate = new Date(additionalDetails.joiningDate);
+      const parsedDate = new Date(`${additionalDetails.joiningDate}T00:00:00`);
+      if (!additionalDetails.joiningDate || Number.isNaN(parsedDate.getTime())) {
+        window.alert('Please enter a valid joining date before converting this inquiry.');
+        return;
+      }
       const targetMonth = parsedDate.toLocaleString('default', { month: 'long', year: 'numeric' });
 
       const cleanFee = String(additionalDetails.totalFee || '0').replace(/[^0-9]/g, '');
@@ -355,8 +372,6 @@ const App = () => {
       };
 
       // 2. Write the new student file tracking document
-      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', studentId), studentPayload);
-
       // 3. FIX: Read your current array list structure safely
       const currentStatuses = Array.isArray(conversionLead.status) ? conversionLead.status : [conversionLead.status];
 
@@ -369,18 +384,21 @@ const App = () => {
 
       // 4. Update the existing lead document cleanly without erasing other statuses
       const leadDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'leads', conversionLead.id);
-      await updateDoc(leadDocRef, {
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'artifacts', appId, 'public', 'data', 'students', studentId), studentPayload);
+      batch.update(leadDocRef, {
         status: updatedStatuses,
         convertedAt: serverTimestamp(),
         [`statusHistory.Converted`]: logDate // Write execution timestamp history directly to history map log
       });
+      await batch.commit();
 
       alert(`Success! ${conversionLead.name} converted to an active enrolled student.`);
       setIsConvertModalOpen(false);
       setConversionLead(null);
     } catch (e) {
       console.error("Critical Firestore Pipeline Exception Log:", e);
-      alert("Conversion pipeline write failed. Check dev logs.");
+      window.alert("Could not complete the conversion. No changes were saved; please try again.");
     }
   };
   
@@ -755,7 +773,15 @@ const App = () => {
         </div>
         <div className="p-10 space-y-6 text-center">
           <p className="text-gray-400 text-sm">Please sign in with your Institute Google Account to manage leads and inquiries.</p>
-          <button onClick={() => signInWithPopup(auth, googleProvider)} className="w-full bg-white text-black py-4 rounded-2xl font-bold flex items-center justify-center gap-3 hover:bg-gray-200 transition-all">
+          {authError && <p role="alert" className="text-sm text-red-500">{authError}</p>}
+          <button onClick={async () => {
+            setAuthError('');
+            try { await signInWithPopup(auth, googleProvider); }
+            catch (error) {
+              console.error('Google sign-in failed:', error);
+              setAuthError(error.code === 'auth/popup-closed-by-user' ? 'Sign-in was cancelled. Please try again.' : 'Sign-in failed. Check your connection and try again.');
+            }
+          }} className="w-full bg-white text-black py-4 rounded-2xl font-bold flex items-center justify-center gap-3 hover:bg-gray-200 transition-all">
             <svg className="w-5 h-5" viewBox="0 0 24 24">
               <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
               <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
@@ -770,7 +796,7 @@ const App = () => {
   );
 
   return (
-    <div className="flex h-screen bg-white dark:bg-gray-950 border-gray-200 dark:border-gray-800 text-gray-900 dark:text-gray-100 overflow-hidden font-sans">
+    <div className="flex h-dvh min-h-0 bg-white dark:bg-gray-950 border-gray-200 dark:border-gray-800 text-gray-900 dark:text-gray-100 overflow-hidden font-sans">
       <aside className={`hidden md:flex flex-col h-screen bg-white dark:bg-gray-950 border-r border-gray-200 dark:border-gray-800 transition-all duration-300 ${isCollapsed ? 'w-24' : 'w-72'}`}>
         <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} isCollapsed={isCollapsed} setIsCollapsed={setIsCollapsed} setIsMobileMenuOpen={setIsMobileMenuOpen} user={user} />
       </aside>
@@ -791,7 +817,10 @@ const App = () => {
             {['leads', 'students'].includes(activeTab) && (
               <>
                 <button onClick={handleExport} className="hidden sm:flex items-center gap-2 bg-gray-50 dark:bg-gray-900 hover:bg-gray-700 px-4 py-2.5 rounded-xl text-xs font-bold border border-gray-700 transition-colors"><Download size={16} />Export</button>
-                <button onClick={() => activeTab === 'leads' ? setIsAddingLead(true) : setShowStudentModal(true)} className={`${activeTab === 'leads' ? 'bg-indigo-600 hover:bg-indigo-500' : 'bg-green-600 hover:bg-green-500'} p-3 sm:px-6 sm:py-2.5 rounded-xl flex items-center gap-2`}><Plus size={20} /><span className="hidden sm:inline font-bold text-sm">{activeTab === 'leads' ? 'New Inquiry' : 'Add Student'}</span></button>
+                <button onClick={() => {
+                  if (activeTab === 'leads') setIsAddingLead(true);
+                  else { resetStudentForm(); setShowStudentModal(true); }
+                }} className={`${activeTab === 'leads' ? 'bg-indigo-600 hover:bg-indigo-500' : 'bg-green-600 hover:bg-green-500'} p-3 sm:px-6 sm:py-2.5 rounded-xl flex items-center gap-2`}><Plus size={20} /><span className="hidden sm:inline font-bold text-sm">{activeTab === 'leads' ? 'New Inquiry' : 'Add Student'}</span></button>
               </>
             )}
             <button onClick={toggleTheme} className="p-3 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 transition-all">{theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}</button>
@@ -812,7 +841,7 @@ const App = () => {
       </main>
 
       {isAddingLead && <LeadModal editingLead={editingLead} closeLeadModal={closeLeadModal} handleSaveLead={handleSaveLead} newLead={newLead} setNewLead={setNewLead} />}
-      {showStudentModal && <StudentModal editingStudent={editingStudent} setShowStudentModal={setShowStudentModal} setEditingStudent={setEditingStudent} newStudent={newStudent} setNewStudent={setNewStudent} saveStudent={saveStudent} faculty={faculty} />}
+      {showStudentModal && <StudentModal editingStudent={editingStudent} closeStudentModal={closeStudentModal} newStudent={newStudent} setNewStudent={setNewStudent} saveStudent={saveStudent} faculty={faculty} />}
       {/* Target rendering injection overlays hooks inside App.js */}
       <ConvertLeadModal
         isOpen={isConvertModalOpen}

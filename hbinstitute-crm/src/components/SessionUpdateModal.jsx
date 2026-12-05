@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { X, Calendar, Clock, User, BookOpen, MessageSquare, Users } from 'lucide-react';
 import { COURSES } from '../constants/options';
 
