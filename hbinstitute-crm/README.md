@@ -2,6 +2,10 @@
 
 Responsive CRM for managing inquiries, students, attendance, fees, batches, faculty, session logs, and assignments. The client is a React app backed by Firebase Authentication and Cloud Firestore.
 
+## Course catalog
+
+Use the **Courses** section in the app to add courses, rename them, or archive and restore them. The catalog is shared through Cloud Firestore and feeds the course selectors in inquiry, student, assignment, and session forms. The `COURSES` constant in `src/constants/options.js` is the starter catalog used to initialize Firestore when no saved courses exist; after initialization, Firestore is the live source of truth. Archiving a course removes it from new selections while preserving the course names on existing records.
+
 ## Run locally
 
 Requirements: Node.js 18 or newer and npm.

@@ -2,6 +2,7 @@ import React from 'react';
 import { Search, Filter, Phone, Calendar as CalendarIcon, Megaphone, Edit3, Trash2, MessageSquare } from 'lucide-react';
 import { STATUS_OPTIONS } from '../constants/options';
 import { formatLongDate } from '../utils/helpers';
+import { formatCourseNames } from '../utils/courseHelpers';
 
 const InquiriesView = ({ searchQuery, setSearchQuery, globalMonth, setGlobalMonth, monthOptions, selectedStatuses, toggleStatusFilter, filteredLeads, startEdit, deleteLead, convertToStudent, updateLeadStatus, updateLeadRemarks }) => {
   return (
@@ -60,7 +61,7 @@ const InquiriesView = ({ searchQuery, setSearchQuery, globalMonth, setGlobalMont
                   <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-gray-500">
                     <span className="flex items-center gap-2"><Phone size={14} className="text-indigo-500 dark:text-indigo-400" /> {lead.phone}</span>
                     <span className="flex items-center gap-2"><CalendarIcon size={14} /> {formatLongDate(lead.date)}</span>
-                    <span className="font-bold text-gray-500 dark:text-gray-100">{lead.course}</span>
+                    <span className="font-bold text-gray-500 dark:text-gray-100">{formatCourseNames(lead)}</span>
                     <span className="flex items-center gap-2 bg-indigo-500/10 text-indigo-500 dark:text-indigo-300 px-2 py-0.5 rounded-md font-bold text-[10px] uppercase tracking-wider">
                       <Megaphone size={10} /> {lead.source || 'Direct'}
                     </span>

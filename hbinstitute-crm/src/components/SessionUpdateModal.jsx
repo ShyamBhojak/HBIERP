@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
 import { X, Calendar, Clock, User, BookOpen, MessageSquare, Users } from 'lucide-react';
-import { COURSES } from '../constants/options';
+import { getCourseNames } from '../utils/courseHelpers';
 
-const SessionUpdateModal = ({ closeSessionModal, handleSaveSession, faculty, students, editingSession, currentSessionData, setCurrentSessionData }) => {
+const SessionUpdateModal = ({ closeSessionModal, handleSaveSession, faculty, students, editingSession, currentSessionData, setCurrentSessionData, courses }) => {
   
   // Calculate distinct batch slot options populated across your active student section
   const activeStudentBatchSlots = useMemo(() => {
@@ -20,7 +20,7 @@ const SessionUpdateModal = ({ closeSessionModal, handleSaveSession, faculty, stu
     if (!currentSessionData.course || !currentSessionData.batchSlot) return [];
     return students.filter(s => 
       s.status === 'Active' && 
-      s.course === currentSessionData.course && 
+      getCourseNames(s).includes(currentSessionData.course) &&
       `${s.batchFrom} - ${s.batchTo}` === currentSessionData.batchSlot
     );
   }, [students, currentSessionData.course, currentSessionData.batchSlot]);
@@ -123,11 +123,12 @@ const SessionUpdateModal = ({ closeSessionModal, handleSaveSession, faculty, stu
             <div className="space-y-1.5">
               <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1 flex items-center gap-1"><BookOpen size={12}/> Syllabus Course Stream</label>
               <select
-                value={currentSessionData.course || COURSES[0]}
+                value={currentSessionData.course || courses[0] || ''}
                 onChange={e => setCurrentSessionData({ ...currentSessionData, course: e.target.value, assignedStudentIds: [], assignedStudentNames: [] })}
                 className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-xl p-3.5 font-bold outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
               >
-                {COURSES.map(c => <option key={c} value={c}>{c}</option>)}
+                {!courses.includes(currentSessionData.course) && currentSessionData.course && <option value={currentSessionData.course}>{currentSessionData.course} (saved on this session)</option>}
+                {courses.map(c => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
 

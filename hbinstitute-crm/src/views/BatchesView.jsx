@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Clock, BookOpen } from 'lucide-react';
+import { formatCourseNames } from '../utils/courseHelpers';
 
 const BatchesView = ({ students }) => {
   const batchData = useMemo(() => {
@@ -49,7 +50,7 @@ const BatchesView = ({ students }) => {
                     </div>
                     <div className="flex flex-col">
                       <span className="text-xs font-bold text-gray-800 dark:text-gray-200">{s.name}</span>
-                      <span className="text-[9px] font-black text-indigo-500 uppercase tracking-widest">{s.course || 'No Course'}</span>
+                      <span className="text-[9px] font-black text-indigo-500 uppercase tracking-widest">{formatCourseNames(s) || 'No Course'}</span>
                     </div>
                   </div>
                   <BookOpen size={14} className="text-gray-300 dark:text-gray-600" />

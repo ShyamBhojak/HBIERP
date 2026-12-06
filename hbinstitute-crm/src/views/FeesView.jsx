@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Search, IndianRupee, Receipt, Landmark, ArrowUpRight, Calendar as CalendarIcon, Filter, History, Download } from 'lucide-react';
+import { formatCourseNames } from '../utils/courseHelpers';
 
 const FeesView = ({ students, feesRecords, saveFeePayment, globalMonth }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -81,7 +82,7 @@ const FeesView = ({ students, feesRecords, saveFeePayment, globalMonth }) => {
           return txMonthStr === effectiveMonth;
         });
       })
-      .filter(s => s.name.toLowerCase().includes(searchQuery.toLowerCase()) || s.course?.toLowerCase().includes(searchQuery.toLowerCase()))
+      .filter(s => s.name.toLowerCase().includes(searchQuery.toLowerCase()) || formatCourseNames(s).toLowerCase().includes(searchQuery.toLowerCase()))
       .map(student => {
         const totalFee = Number(student.totalFee) || 15000;
         const discount = Number(student.discount) || 0; // <-- Fetch profile discount
@@ -157,7 +158,7 @@ const FeesView = ({ students, feesRecords, saveFeePayment, globalMonth }) => {
               <div class="meta-block">
                 <p>Student Name</p>
                 <h4>${student.name}</h4>
-                <span style="font-size:11px; font-weight:600; color:#94a3b8;">Course: ${student.course}</span>
+                <span style="font-size:11px; font-weight:600; color:#94a3b8;">Course: ${formatCourseNames(student)}</span>
               </div>
               <div class="meta-block" style="text-align: right;">
                 <p>Account Metadata</p>
@@ -240,7 +241,7 @@ const FeesView = ({ students, feesRecords, saveFeePayment, globalMonth }) => {
       id: txId,
       studentId: selectedStudentId,
       studentName: student?.name || 'Unknown',
-      course: student?.course || 'N/A',
+      course: student ? formatCourseNames(student) || 'N/A' : 'N/A',
       amount: Number(paymentAmount),
       mode: paymentMode,
       remarks: paymentRemarks,
@@ -310,7 +311,7 @@ const FeesView = ({ students, feesRecords, saveFeePayment, globalMonth }) => {
                       <tr className={`hover:bg-gray-50/50 dark:hover:bg-gray-950/20 transition-all cursor-pointer ${isExpanded ? 'bg-indigo-50/20 dark:bg-indigo-500/5' : ''}`} onClick={() => { setSelectedStudentId(student.id); setExpandedStudentId(isExpanded ? null : student.id); }}>
                         <td className="p-6">
                           <p className="font-bold text-gray-900 dark:text-white uppercase tracking-tight text-sm">{student.name}</p>
-                          <p className="text-[10px] font-black text-indigo-500 uppercase tracking-widest mt-0.5">{student.course}</p>
+                          <p className="text-[10px] font-black text-indigo-500 uppercase tracking-widest mt-0.5">{formatCourseNames(student)}</p>
                         </td>
                         <td className="p-6 font-bold text-gray-700 dark:text-gray-300">₹{student.totalFee.toLocaleString('en-IN')}</td>
                         <td className="p-6 font-bold text-green-600">₹{student.paid.toLocaleString('en-IN')}</td>
@@ -358,7 +359,7 @@ const FeesView = ({ students, feesRecords, saveFeePayment, globalMonth }) => {
               <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 px-1">Select Student</label>
               <select value={selectedStudentId} onChange={e => setSelectedStudentId(e.target.value)} className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-xl p-3 font-bold outline-none cursor-pointer" required>
                 <option value="">Choose Student Account</option>
-                {students.filter(s => s.status === 'Active' || s.status === 'Completed').map(s => <option key={s.id} value={s.id}>{s.name} ({s.course})</option>)}
+                {students.filter(s => s.status === 'Active' || s.status === 'Completed').map(s => <option key={s.id} value={s.id}>{s.name} ({formatCourseNames(s)})</option>)}
               </select>
             </div>
             <div className="space-y-1.5">

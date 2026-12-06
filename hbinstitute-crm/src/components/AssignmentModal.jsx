@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, FileText, Calendar, BookOpen } from 'lucide-react';
-import { COURSES } from '../constants/options';
 
-const AssignmentModal = ({ closeAssignmentModal, handleSaveAssignment }) => {
+const AssignmentModal = ({ closeAssignmentModal, handleSaveAssignment, courses }) => {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [course, setCourse] = useState(COURSES[0]);
+  const [course, setCourse] = useState(courses[0] || '');
   const [dueDate, setDueDate] = useState(new Date().toISOString().split('T')[0]);
+
+  useEffect(() => {
+    if (!courses.includes(course)) setCourse(courses[0] || '');
+  }, [courses, course]);
 
   const onSubmit = (e) => {
     e.preventDefault();
@@ -59,11 +62,12 @@ const AssignmentModal = ({ closeAssignmentModal, handleSaveAssignment }) => {
                 <BookOpen size={12}/> Target Course
               </label>
               <select
+                required
                 value={course}
                 onChange={e => setCourse(e.target.value)}
                 className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-xl p-3.5 font-bold outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
               >
-                {COURSES.map(c => <option key={c} value={c}>{c}</option>)}
+                {courses.map(c => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
 

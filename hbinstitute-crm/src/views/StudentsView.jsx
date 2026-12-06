@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
-import { Search, Filter, Clock, Edit3, Trash2, CheckSquare, DollarSign, Download, Award } from 'lucide-react';
+import { Search, Filter, Clock, Edit3, Trash2, CheckSquare, IndianRupee, Download, Award } from 'lucide-react';
 import { STUDENT_STATUS } from '../constants/options';
 import { formatLongDate } from '../utils/helpers';
+import { formatCourseNames } from '../utils/courseHelpers';
 
 const StudentsView = ({ studentSearch, setStudentSearch, globalMonth, setGlobalMonth, studentMonthOptions, studentViewMode, setStudentViewMode, selectedStatus, setSelectedStatus, filteredStudents, studentsTimelineEvents, editStudent, deleteStudent, students, leads, attendanceRecords = [], feesRecords = [] }) => {
 
@@ -118,7 +119,7 @@ const downloadStudentStatementPDF = (student, totalFee, paid, balance) => {
               <div class="meta-block">
                 <p>Student Name</p>
                 <h4>${student.name}</h4>
-                <span style="font-size:11px; font-weight:600; color:#94a3b8;">Course: ${student.course}</span>
+                <span style="font-size:11px; font-weight:600; color:#94a3b8;">Course: ${formatCourseNames(student)}</span>
               </div>
               <div class="meta-block" style="text-align: right;">
                 <p>Account Metadata</p>
@@ -482,7 +483,7 @@ const downloadStudentStatementPDF = (student, totalFee, paid, balance) => {
                 <div class="student-name">${student.name}</div>
                 <p class="cert-description">
                   for exemplary performance in the specialized dynamic course training track of
-                  <div class="course-name mb-0">${student.course || 'Information Technology'}</div>
+                  <div class="course-name mb-0">${formatCourseNames(student) || 'Information Technology'}</div>
                 </p>
               </div>
 
@@ -584,7 +585,7 @@ const downloadStudentStatementPDF = (student, totalFee, paid, balance) => {
                   <div className="p-5 space-y-4">
                     <div className="grid grid-cols-2 gap-2">
                       <div><p className="text-[10px] text-gray-400 font-black uppercase tracking-wider">Mobile</p><p className="font-semibold text-sm">{student.mobile || "N/A"}</p></div>
-                      <div><p className="text-[10px] text-gray-400 font-black uppercase tracking-wider">Course</p><p className="font-semibold text-sm text-indigo-600 dark:text-indigo-400">{student.course || "N/A"}</p></div>
+                      <div><p className="text-[10px] text-gray-400 font-black uppercase tracking-wider">Courses</p><p className="font-semibold text-sm text-indigo-600 dark:text-indigo-400">{formatCourseNames(student) || "N/A"}</p></div>
                     </div>
                     <div>
                       <p className="text-[10px] text-gray-400 font-black uppercase tracking-wider">Batch Timing</p>
@@ -614,7 +615,7 @@ const downloadStudentStatementPDF = (student, totalFee, paid, balance) => {
                         </div>
                       </div>
                       <div className="bg-gray-50 dark:bg-gray-950 border border-gray-100 dark:border-gray-800/80 p-3.5 rounded-2xl space-y-1.5">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-gray-400 flex items-center gap-1"><DollarSign size={12} className="text-emerald-500" /> Fees Status</span>
+                        <span className="text-[9px] font-black uppercase tracking-wider text-gray-400 flex items-center gap-1"><IndianRupee size={12} className="text-emerald-500" /> Fees Status</span>
 
                         <div>
                           <p className={`text-sm font-black ${outstandingBalance <= 0 ? 'text-green-500' : 'text-gray-800 dark:text-gray-200'}`}>

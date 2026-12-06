@@ -1,8 +1,11 @@
 import React from 'react';
 import { X } from 'lucide-react';
-import { COURSES, PLATFORMS } from '../constants/options';
+import { PLATFORMS } from '../constants/options';
 
-const LeadModal = ({ editingLead, closeLeadModal, handleSaveLead, newLead, setNewLead }) => {
+const LeadModal = ({ editingLead, closeLeadModal, handleSaveLead, newLead, setNewLead, courses }) => {
+  const selectedCourses = Array.isArray(newLead.courses) ? newLead.courses : (newLead.course ? [newLead.course] : []);
+  const courseOptions = [...courses, ...selectedCourses.filter(course => !courses.includes(course))];
+
   return (
     <div className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center p-4">
       <div className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 w-full max-w-xl rounded-[3rem] shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
@@ -13,7 +16,14 @@ const LeadModal = ({ editingLead, closeLeadModal, handleSaveLead, newLead, setNe
           </div>
           <button onClick={closeLeadModal} className="p-3 bg-gray-800 hover:bg-red-500/20 text-gray-400 hover:text-red-500 rounded-2xl transition-all"><X /></button>
         </div>
-        <form onSubmit={handleSaveLead} className="p-8 space-y-6 overflow-y-auto max-h-[75vh]">
+        <form onSubmit={(event) => {
+          if (!selectedCourses.length) {
+            event.preventDefault();
+            window.alert('Please select at least one course.');
+            return;
+          }
+          handleSaveLead(event);
+        }} className="p-8 space-y-6 overflow-y-auto max-h-[75vh]">
           <div className="grid md:grid-cols-2 gap-6">
             <div className="space-y-2">
               <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-2">Student Name</label>
@@ -26,10 +36,28 @@ const LeadModal = ({ editingLead, closeLeadModal, handleSaveLead, newLead, setNe
           </div>
 
           <div className="space-y-2">
-            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-2">Interest Course</label>
-            <select className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-2xl px-6 py-4 focus:ring-2 focus:ring-indigo-600 appearance-none cursor-pointer outline-none" value={newLead.course} onChange={e => setNewLead({ ...newLead, course: e.target.value })}>
-              {COURSES.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
+            <div className="flex items-center justify-between px-2">
+              <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Interest Courses</label>
+              <span className="text-xs text-gray-500">{selectedCourses.length ? `${selectedCourses.length} selected` : 'Select one or more courses'}</span>
+            </div>
+            <div className="grid max-h-48 grid-cols-1 gap-2 overflow-y-auto rounded-2xl border border-gray-200 bg-white p-3 dark:border-gray-800 dark:bg-gray-950 sm:grid-cols-2">
+              {courseOptions.length ? courseOptions.map(course => (
+                <label key={course} className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-900">
+                  <input
+                    type="checkbox"
+                    checked={selectedCourses.includes(course)}
+                    onChange={event => {
+                      const nextCourses = event.target.checked
+                        ? [...selectedCourses, course]
+                        : selectedCourses.filter(item => item !== course);
+                      setNewLead({ ...newLead, courses: nextCourses, course: nextCourses[0] || '' });
+                    }}
+                    className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600"
+                  />
+                  <span>{course}{!courses.includes(course) ? ' (saved on this inquiry)' : ''}</span>
+                </label>
+              )) : <p className="col-span-full px-3 py-2 text-sm text-gray-500">No active courses. Add a course in the Courses section first.</p>}
+            </div>
           </div>
 
           <div className="space-y-2">

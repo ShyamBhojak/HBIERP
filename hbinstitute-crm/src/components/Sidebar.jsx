@@ -3,7 +3,7 @@ import { signOut } from 'firebase/auth';
 import { auth } from '../config/firebase';
 import {
   LayoutDashboard, Users, User, CheckCircle2, TrendingUp,
-  Calendar, BookOpen,ChevronRight, ChevronLeft, LogOut, MessageSquare
+  Calendar, BookOpen, GraduationCap, ChevronRight, ChevronLeft, LogOut, MessageSquare
 } from 'lucide-react';
 
 const Sidebar = ({ activeTab, setActiveTab, isCollapsed, setIsCollapsed, setIsMobileMenuOpen, user }) => {
@@ -11,6 +11,7 @@ const Sidebar = ({ activeTab, setActiveTab, isCollapsed, setIsCollapsed, setIsMo
     { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard' },
     { id: 'leads', icon: Users, label: 'Inquiries' },
     { id: 'students', icon: User, label: 'Students' },
+    { id: 'courses', icon: GraduationCap, label: 'Courses' },
     { id: 'attendance', icon: CheckCircle2, label: 'Attendance' },
     { id: 'fees', icon: TrendingUp, label: 'Fees' },
     { id: 'batches', icon: Calendar, label: 'Batches' },

@@ -1,8 +1,10 @@
 import React from 'react';
 import { X } from 'lucide-react';
-import { COURSES, TIME_SLOTS, STUDENT_STATUS } from '../constants/options';
+import { TIME_SLOTS, STUDENT_STATUS } from '../constants/options';
 
-const StudentModal = ({ editingStudent, closeStudentModal, newStudent, setNewStudent, saveStudent, faculty }) => {
+const StudentModal = ({ editingStudent, closeStudentModal, newStudent, setNewStudent, saveStudent, faculty, courses }) => {
+  const selectedCourses = Array.isArray(newStudent.courses) ? newStudent.courses : (newStudent.course ? [newStudent.course] : []);
+  const courseOptions = [...courses, ...selectedCourses.filter(course => !courses.includes(course))];
 
   return (
     <div className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center p-4">
@@ -28,11 +30,28 @@ const StudentModal = ({ editingStudent, closeStudentModal, newStudent, setNewStu
           </div>
 
           <div className="space-y-2">
-            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-2">Course</label>
-            <select required value={newStudent.course} onChange={(e) => setNewStudent({ ...newStudent, course: e.target.value })} className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-2xl px-6 py-4 outline-none focus:ring-2 focus:ring-green-600">
-              <option value="">Select Course</option>
-              {COURSES.map(course => <option key={course} value={course}>{course}</option>)}
-            </select>
+            <div className="flex items-center justify-between px-2">
+              <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Courses</label>
+              <span className="text-xs text-gray-500">{selectedCourses.length ? `${selectedCourses.length} selected` : 'Select one or more courses'}</span>
+            </div>
+            <div className="grid max-h-48 grid-cols-1 gap-2 overflow-y-auto rounded-2xl border border-gray-200 bg-white p-3 dark:border-gray-800 dark:bg-gray-950 sm:grid-cols-2">
+              {courseOptions.length ? courseOptions.map(course => (
+                <label key={course} className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-900">
+                  <input
+                    type="checkbox"
+                    checked={selectedCourses.includes(course)}
+                    onChange={event => {
+                      const nextCourses = event.target.checked
+                        ? [...selectedCourses, course]
+                        : selectedCourses.filter(item => item !== course);
+                      setNewStudent({ ...newStudent, courses: nextCourses, course: nextCourses[0] || '' });
+                    }}
+                    className="h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-600"
+                  />
+                  <span>{course}{!courses.includes(course) ? ' (saved on this student)' : ''}</span>
+                </label>
+              )) : <p className="col-span-full px-3 py-2 text-sm text-gray-500">No active courses. Add a course in the Courses section first.</p>}
+            </div>
           </div>
           <div className="space-y-2">
             <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-2">Total Course Fee (₹)</label>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Check, X, Clock, Save, Search, Calendar as CalendarIcon, Filter, Ban } from 'lucide-react';
+import { formatCourseNames } from '../utils/courseHelpers';
 
 const AttendanceView = ({ students, attendanceRecords, saveAttendance, globalMonth }) => {
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
@@ -64,7 +65,7 @@ const AttendanceView = ({ students, attendanceRecords, saveAttendance, globalMon
     if (s.status !== 'Active') return false;
 
     const matchesSearch = s.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          s.course?.toLowerCase().includes(searchQuery.toLowerCase());
+                          formatCourseNames(s).toLowerCase().includes(searchQuery.toLowerCase());
 
     const currentStatus = localRecords[s.id] || 'Unmarked';
     const matchesStatus = statusFilter === 'All' || currentStatus === statusFilter;
@@ -180,7 +181,7 @@ const AttendanceView = ({ students, attendanceRecords, saveAttendance, globalMon
                   <tr key={student.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors">
                     <td className="p-6">
                       <p className="font-bold text-gray-900 dark:text-white uppercase tracking-tight text-sm">{student.name}</p>
-                      <p className="text-[10px] font-black text-indigo-500 uppercase tracking-widest mt-0.5">{student.course}</p>
+                      <p className="text-[10px] font-black text-indigo-500 uppercase tracking-widest mt-0.5">{formatCourseNames(student)}</p>
                     </td>
                     <td className="p-6">
                       <div className="flex items-center gap-2 text-xs font-medium text-gray-500">

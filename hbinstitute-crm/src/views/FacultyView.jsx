@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Search, User, Mail, BookOpen, Trash2, Edit3, Phone } from 'lucide-react';
+import { formatCourseNames } from '../utils/courseHelpers';
 
 const FacultyView = ({ faculty, editFaculty, deleteFaculty, setIsAddingFaculty, students }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -116,7 +117,7 @@ const FacultyView = ({ faculty, editFaculty, deleteFaculty, setIsAddingFaculty, 
                   {students.filter(s => s.status === 'Active' && s.assignedFacultyIds && s.assignedFacultyIds.includes(member.id)).map(std => (
                     <div key={std.id} className="flex items-center justify-between bg-gray-50 dark:bg-gray-950 p-2 rounded-lg border border-gray-100 dark:border-gray-800/60">
                       <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">{std.name}</span>
-                      <span className="text-[9px] font-bold text-indigo-500 bg-indigo-500/5 px-2 py-0.5 rounded uppercase">{std.course}</span>
+                      <span className="text-[9px] font-bold text-indigo-500 bg-indigo-500/5 px-2 py-0.5 rounded uppercase">{formatCourseNames(std)}</span>
                     </div>
                   ))}
                   {students.filter(s => s.status === 'Active' && s.assignedFacultyIds && s.assignedFacultyIds.includes(member.id)).length === 0 && (

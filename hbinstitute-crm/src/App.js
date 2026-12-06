@@ -7,6 +7,7 @@ import { BookOpen, Menu, Sun, Moon, Download, Plus } from 'lucide-react';
 import { auth, db, googleProvider, appId } from './config/firebase';
 import { COURSES, PLATFORMS } from './constants/options';
 import { getCurrentMonthYear, formatLongDate, exportToCSV } from './utils/helpers';
+import { getCourseNames } from './utils/courseHelpers';
 
 import Sidebar from './components/Sidebar';
 import LeadModal from './components/LeadModal';
@@ -24,6 +25,7 @@ import AssignmentsView from './views/AssignmentsView';
 import AssignmentModal from './components/AssignmentModal';
 import SessionUpdatesView from './views/SessionUpdatesView';
 import SessionUpdateModal from './components/SessionUpdateModal';
+import CoursesView from './views/CoursesView';
 
 const App = () => {
   const currentMonth = getCurrentMonthYear();
@@ -33,6 +35,8 @@ const App = () => {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [leads, setLeads] = useState([]);
   const [students, setStudents] = useState([]);
+  const [courses, setCourses] = useState(() => COURSES.map((name, order) => ({ id: `default-${order}`, name, active: true, order })));
+  const [courseError, setCourseError] = useState('');
   const [studentSearch, setStudentSearch] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('Active');
   const [studentViewMode, setStudentViewMode] = useState('grid');
@@ -78,12 +82,17 @@ const App = () => {
     setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
   };
 
-  const [newLead, setNewLead] = useState({ name: '', course: COURSES[0], phone: '', priority: 'Medium', remarks: '', source: PLATFORMS[0] });
+  const activeCourses = useMemo(() => courses
+    .filter(course => course.active)
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+    .map(course => course.name), [courses]);
+
+  const [newLead, setNewLead] = useState({ name: '', course: '', courses: [], phone: '', priority: 'Medium', remarks: '', source: PLATFORMS[0] });
   const [showStudentModal, setShowStudentModal] = useState(false);
-  const [newStudent, setNewStudent] = useState({ name: '', mobile: '', course: '', batchFrom: '', batchTo: '', joiningDate: '', status: 'Active', totalFee: '', discount: '', assignedFacultyIds: [], assignedFacultyNames: [] });
+  const [newStudent, setNewStudent] = useState({ name: '', mobile: '', course: '', courses: [], batchFrom: '', batchTo: '', joiningDate: '', status: 'Active', totalFee: '', discount: '', assignedFacultyIds: [], assignedFacultyNames: [] });
 
   const resetStudentForm = () => setNewStudent({
-    name: '', mobile: '', course: '', batchFrom: '', batchTo: '', joiningDate: '',
+    name: '', mobile: '', course: '', courses: [], batchFrom: '', batchTo: '', joiningDate: '',
     status: 'Active', totalFee: '', discount: '', assignedFacultyIds: [], assignedFacultyNames: []
   });
 
@@ -165,6 +174,92 @@ const App = () => {
 
   useEffect(() => {
     if (!user) return;
+    const coursesCollection = collection(db, 'artifacts', appId, 'public', 'data', 'courses');
+    return onSnapshot(coursesCollection, async (snapshot) => {
+      if (snapshot.empty) {
+        const seedBatch = writeBatch(db);
+        COURSES.forEach((name, order) => {
+          seedBatch.set(doc(db, 'artifacts', appId, 'public', 'data', 'courses', `default-${order}`), {
+            name, active: true, order, createdAt: serverTimestamp()
+          });
+        });
+        try {
+          await seedBatch.commit();
+          setCourseError('');
+        } catch (error) {
+          console.error('Course catalog initialization failed:', error);
+          setCourseError('Could not initialize the course catalog. Check your Firestore access and try again.');
+        }
+        return;
+      }
+      setCourses(snapshot.docs.map(courseDoc => ({
+        id: courseDoc.id,
+        name: String(courseDoc.data().name || '').trim(),
+        active: courseDoc.data().active !== false,
+        order: Number(courseDoc.data().order) || 0
+      })).filter(course => course.name).sort((a, b) => a.order - b.order));
+      setCourseError('');
+    }, (error) => {
+      console.error('Course catalog sync failed:', error);
+      setCourseError('Could not load the course catalog. Showing the starter courses until the connection is restored.');
+    });
+  }, [user]);
+
+  const handleAddCourse = async (name) => {
+    const cleanName = name.trim();
+    if (courses.some(course => course.name.toLocaleLowerCase() === cleanName.toLocaleLowerCase())) {
+      setCourseError('A course with that name already exists. Restore it from archived courses or choose another name.');
+      return false;
+    }
+    try {
+      await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'courses'), {
+        name: cleanName,
+        active: true,
+        order: courses.reduce((max, course) => Math.max(max, course.order ?? 0), -1) + 1,
+        createdAt: serverTimestamp()
+      });
+      setCourseError('');
+      return true;
+    } catch (error) {
+      console.error('Course creation failed:', error);
+      setCourseError('Could not add this course. Check your connection and try again.');
+      return false;
+    }
+  };
+
+  const handleRenameCourse = async (courseId, name) => {
+    const cleanName = name.trim();
+    if (courses.some(course => course.id !== courseId && course.name.toLocaleLowerCase() === cleanName.toLocaleLowerCase())) {
+      setCourseError('A course with that name already exists.');
+      return false;
+    }
+    try {
+      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'courses', courseId), { name: cleanName, updatedAt: serverTimestamp() });
+      setCourseError('');
+      return true;
+    } catch (error) {
+      console.error('Course rename failed:', error);
+      setCourseError('Could not rename this course. Check your connection and try again.');
+      return false;
+    }
+  };
+
+  const handleToggleCourse = async (course) => {
+    if (course.active && courses.filter(item => item.active).length <= 1) {
+      setCourseError('At least one course must remain active.');
+      return;
+    }
+    try {
+      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'courses', course.id), { active: !course.active, updatedAt: serverTimestamp() });
+      setCourseError('');
+    } catch (error) {
+      console.error('Course archive update failed:', error);
+      setCourseError('Could not update this course. Check your connection and try again.');
+    }
+  };
+
+  useEffect(() => {
+    if (!user) return;
     const attendanceCollection = collection(db, 'artifacts', appId, 'public', 'data', 'attendance');
     return onSnapshot(attendanceCollection, (snapshot) => {
       setAttendance(snapshot.docs.map(doc => ({
@@ -213,13 +308,19 @@ const App = () => {
   };
   const handleSaveLead = async (e) => {
     e.preventDefault();
+    const selectedCourses = getCourseNames(newLead);
+    if (!selectedCourses.length) {
+      window.alert('Please select at least one course.');
+      return;
+    }
+    const leadData = { ...newLead, courses: selectedCourses, course: selectedCourses[0] };
     try {
       if (editingLead) {
         const pDoc = doc(db, 'artifacts', appId, 'public', 'data', 'leads', editingLead);
-        await updateDoc(pDoc, { ...newLead });
+        await updateDoc(pDoc, leadData);
       } else {
         const leadsCollection = collection(db, 'artifacts', appId, 'public', 'data', 'leads');
-        await addDoc(leadsCollection, { ...newLead, status: ['Inquiry'], createdAt: serverTimestamp(), userId: user.uid });
+        await addDoc(leadsCollection, { ...leadData, status: ['Inquiry'], createdAt: serverTimestamp(), userId: user.uid });
       }
       closeLeadModal();
     } catch (e) {
@@ -229,10 +330,12 @@ const App = () => {
   };
 
   const saveStudent = async () => {
-    if (!newStudent.name?.trim() || !newStudent.mobile?.trim() || !newStudent.course || !newStudent.joiningDate) {
+    const selectedCourses = getCourseNames(newStudent);
+    if (!newStudent.name?.trim() || !newStudent.mobile?.trim() || !selectedCourses.length || !newStudent.joiningDate) {
       window.alert('Please complete the student name, mobile number, course, and joining date.');
       return;
     }
+    const studentData = { ...newStudent, courses: selectedCourses, course: selectedCourses[0] };
     const joiningDate = new Date(`${newStudent.joiningDate}T00:00:00`);
     if (Number.isNaN(joiningDate.getTime())) {
       window.alert('Please enter a valid joining date.');
@@ -244,7 +347,7 @@ const App = () => {
         const studentDoc = doc(db, 'artifacts', appId, 'public', 'data', 'students', editingStudent);
         const existingStudent = students.find(s => s.id === editingStudent);
         const updates = {
-          ...newStudent, joiningDate: Timestamp.fromDate(joiningDate), assignedFacultyIds: newStudent.assignedFacultyIds || [],
+          ...studentData, joiningDate: Timestamp.fromDate(joiningDate), assignedFacultyIds: newStudent.assignedFacultyIds || [],
           assignedFacultyNames: newStudent.assignedFacultyNames || []
         };
 
@@ -258,7 +361,7 @@ const App = () => {
         await updateDoc(studentDoc, updates);
       } else {
         await addDoc(studentsCollection, {
-          ...newStudent, joiningDate: Timestamp.fromDate(joiningDate),
+          ...studentData, joiningDate: Timestamp.fromDate(joiningDate),
           createdAt: serverTimestamp(), status: newStudent.status || 'Active', statusUpdatedAt: serverTimestamp(),
           statusHistory: { [newStudent.status || 'Active']: new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }
         });
@@ -272,20 +375,21 @@ const App = () => {
 
   const startEdit = (lead) => {
     setEditingLead(lead.id);
-    setNewLead({ name: lead.name, course: lead.course, phone: lead.phone, priority: lead.priority, remarks: lead.remarks || '', source: lead.platform || lead.source });
+    const leadCourses = getCourseNames(lead);
+    setNewLead({ name: lead.name, course: leadCourses[0] || '', courses: leadCourses, phone: lead.phone, priority: lead.priority, remarks: lead.remarks || '', source: lead.platform || lead.source });
     setIsAddingLead(true);
   };
 
   const closeLeadModal = () => {
     setIsAddingLead(false);
     setEditingLead(null);
-    setNewLead({ name: '', course: COURSES[0], phone: '', priority: 'Medium', remarks: '', source: PLATFORMS[0] });
+    setNewLead({ name: '', course: '', courses: [], phone: '', priority: 'Medium', remarks: '', source: PLATFORMS[0] });
   };
 
   const editStudent = (student) => {
     setEditingStudent(student.id);
     setNewStudent({
-      name: student.name || '', mobile: student.mobile || '', course: student.course || '', batchTo: student.batchTo || '', batchFrom: student.batchFrom || '', status: student.status || 'Active', totalFee: student.totalFee || '', discount: student.discount || '',
+      name: student.name || '', mobile: student.mobile || '', course: getCourseNames(student)[0] || '', courses: getCourseNames(student), batchTo: student.batchTo || '', batchFrom: student.batchFrom || '', status: student.status || 'Active', totalFee: student.totalFee || '', discount: student.discount || '',
       joiningDate: student.joiningDate?.seconds ? new Date(student.joiningDate.seconds * 1000).toISOString().split('T')[0] : '',
       assignedFacultyIds: student.assignedFacultyIds || [], // <-- Array Safe
       assignedFacultyNames: student.assignedFacultyNames || [] // <-- Array Safe
@@ -353,7 +457,8 @@ const App = () => {
         leadId: String(conversionLead.id),
         name: String(conversionLead.name),
         mobile: String(leadMobileNumber),
-        course: String(conversionLead.course || 'N/A'),
+        course: getCourseNames(conversionLead)[0] || 'N/A',
+        courses: getCourseNames(conversionLead),
         status: 'Active',
         month: String(targetMonth),
         totalFee: Number(cleanFee) || 0,
@@ -456,14 +561,14 @@ const App = () => {
 
   const filteredLeads = useMemo(() => {
     return leads.filter(l => {
-      const matchesSearch = l.name?.toLowerCase().includes(searchQuery.toLowerCase()) || l.phone?.includes(searchQuery) || l.course?.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesSearch = l.name?.toLowerCase().includes(searchQuery.toLowerCase()) || l.phone?.includes(searchQuery) || getCourseNames(l).join(', ').toLowerCase().includes(searchQuery.toLowerCase());
       const matchesMonth = globalMonth === 'All' || l.month === globalMonth;
       const leadStatusArray = Array.isArray(l.status) ? l.status : [l.status];
 
       // REVISED FILTER LOGIC: If no specific filter button row is active, show everything.
       // If a filter button is clicked, match that specific status option properly.
       const matchesStatus = selectedStatuses.length === 0 || selectedStatuses.some(s => leadStatusArray.includes(s));
-      const matchesCourse = courseFilter === 'All' || l.course === courseFilter;
+      const matchesCourse = courseFilter === 'All' || getCourseNames(l).includes(courseFilter);
 
       return matchesSearch && matchesMonth && matchesStatus && matchesCourse;
     });
@@ -472,7 +577,7 @@ const App = () => {
   const filteredStudents = useMemo(() => {
     return students.filter(student => {
       const search = studentSearch.toLowerCase();
-      const matchesSearch = student.name?.toLowerCase().includes(search) || student.mobile?.toLowerCase().includes(search) || student.course?.toLowerCase().includes(search) || student.batchFrom?.toLowerCase().includes(search) || student.batchTo?.toLowerCase().includes(search) || student.status?.toLowerCase().includes(search);
+      const matchesSearch = student.name?.toLowerCase().includes(search) || student.mobile?.toLowerCase().includes(search) || getCourseNames(student).join(', ').toLowerCase().includes(search) || student.batchFrom?.toLowerCase().includes(search) || student.batchTo?.toLowerCase().includes(search) || student.status?.toLowerCase().includes(search);
       const matchesStudentMonth = globalMonth === 'All' ? true : student.month === globalMonth;
       const matchesStatus = selectedStatus === '' ? true : student.status === selectedStatus;
       return matchesSearch && matchesStudentMonth && matchesStatus;
@@ -493,7 +598,7 @@ const App = () => {
             id: `${student.id}-inquiry`,
             studentId: student.id,
             studentName: student.name,
-            course: student.course,
+            course: getCourseNames(student).join(', '),
             mobile: student.mobile,
             type: 'Inquiry Generated',
             date: inquiryDate,
@@ -510,7 +615,7 @@ const App = () => {
           id: `${student.id}-join`,
           studentId: student.id,
           studentName: student.name,
-          course: student.course,
+          course: getCourseNames(student).join(', '),
           mobile: student.mobile,
           type: 'Enrolled / Joined',
           date: jDate,
@@ -544,7 +649,7 @@ const App = () => {
             id: `${student.id}-${status}`,
             studentId: student.id,
             studentName: student.name,
-            course: student.course,
+            course: getCourseNames(student).join(', '),
             mobile: student.mobile,
             type: `Status: ${status}`,
             date: eventDate,
@@ -818,7 +923,10 @@ const App = () => {
               <>
                 <button onClick={handleExport} className="hidden sm:flex items-center gap-2 bg-gray-50 dark:bg-gray-900 hover:bg-gray-700 px-4 py-2.5 rounded-xl text-xs font-bold border border-gray-700 transition-colors"><Download size={16} />Export</button>
                 <button onClick={() => {
-                  if (activeTab === 'leads') setIsAddingLead(true);
+                  if (activeTab === 'leads') {
+                    setNewLead(current => ({ ...current, course: '', courses: [] }));
+                    setIsAddingLead(true);
+                  }
                   else { resetStudentForm(); setShowStudentModal(true); }
                 }} className={`${activeTab === 'leads' ? 'bg-indigo-600 hover:bg-indigo-500' : 'bg-green-600 hover:bg-green-500'} p-3 sm:px-6 sm:py-2.5 rounded-xl flex items-center gap-2`}><Plus size={20} /><span className="hidden sm:inline font-bold text-sm">{activeTab === 'leads' ? 'New Inquiry' : 'Add Student'}</span></button>
               </>
@@ -829,6 +937,7 @@ const App = () => {
 
         <div className="flex-1 overflow-y-auto p-4 md:p-8">
           {activeTab === 'dashboard' && <DashboardView stats={stats} globalMonth={globalMonth} setGlobalMonth={setGlobalMonth} monthOptions={monthOptions} students={students} setSelectedStatuses={setSelectedStatuses} setActiveTab={setActiveTab} setSelectedStatus={setSelectedStatus} />}
+          {activeTab === 'courses' && <CoursesView courses={courses} onAdd={handleAddCourse} onRename={handleRenameCourse} onToggleActive={handleToggleCourse} error={courseError} />}
           {activeTab === 'leads' && <InquiriesView searchQuery={searchQuery} setSearchQuery={setSearchQuery} globalMonth={globalMonth} setGlobalMonth={setGlobalMonth} monthOptions={monthOptions} selectedStatuses={selectedStatuses} toggleStatusFilter={toggleStatusFilter} filteredLeads={filteredLeads} startEdit={startEdit} deleteLead={deleteLead} convertToStudent={convertToStudent} updateLeadStatus={updateLeadStatus} updateLeadRemarks={updateLeadRemarks} />}
           {activeTab === 'students' && <StudentsView studentSearch={studentSearch} setStudentSearch={setStudentSearch} globalMonth={globalMonth} setGlobalMonth={setGlobalMonth} studentMonthOptions={studentMonthOptions} studentViewMode={studentViewMode} setStudentViewMode={setStudentViewMode} selectedStatus={selectedStatus} setSelectedStatus={setSelectedStatus} filteredStudents={filteredStudents} studentsTimelineEvents={studentsTimelineEvents} editStudent={editStudent} deleteStudent={deleteStudent} students={students} leads={leads} attendanceRecords={attendance} feesRecords={fees} />}
           {activeTab === 'attendance' && <AttendanceView students={students} attendanceRecords={attendance} saveAttendance={saveAttendance} />}
@@ -840,8 +949,8 @@ const App = () => {
         </div>
       </main>
 
-      {isAddingLead && <LeadModal editingLead={editingLead} closeLeadModal={closeLeadModal} handleSaveLead={handleSaveLead} newLead={newLead} setNewLead={setNewLead} />}
-      {showStudentModal && <StudentModal editingStudent={editingStudent} closeStudentModal={closeStudentModal} newStudent={newStudent} setNewStudent={setNewStudent} saveStudent={saveStudent} faculty={faculty} />}
+      {isAddingLead && <LeadModal editingLead={editingLead} closeLeadModal={closeLeadModal} handleSaveLead={handleSaveLead} newLead={newLead} setNewLead={setNewLead} courses={activeCourses} />}
+      {showStudentModal && <StudentModal editingStudent={editingStudent} closeStudentModal={closeStudentModal} newStudent={newStudent} setNewStudent={setNewStudent} saveStudent={saveStudent} faculty={faculty} courses={activeCourses} />}
       {/* Target rendering injection overlays hooks inside App.js */}
       <ConvertLeadModal
         isOpen={isConvertModalOpen}
@@ -851,13 +960,14 @@ const App = () => {
         faculty={faculty} // <-- Ensure this is passed
       />
       {isAddingFaculty && <FacultyModal editingFaculty={editingFaculty} closeFacultyModal={closeFacultyModal} handleSaveFaculty={handleSaveFaculty} newFaculty={newFaculty} setNewFaculty={setNewFaculty} />}
-      {isAddingAssignment && <AssignmentModal closeAssignmentModal={() => setIsAddingAssignment(false)} handleSaveAssignment={handleSaveAssignment} />}
+      {isAddingAssignment && <AssignmentModal closeAssignmentModal={() => setIsAddingAssignment(false)} handleSaveAssignment={handleSaveAssignment} courses={activeCourses} />}
       {isAddingSession && (
         <SessionUpdateModal
           closeSessionModal={closeSessionModal}
           handleSaveSession={handleSaveSessionUpdate}
           faculty={faculty}
           students={students}
+          courses={activeCourses}
           editingSession={editingSession}
           currentSessionData={currentSessionData}
           setCurrentSessionData={setCurrentSessionData}

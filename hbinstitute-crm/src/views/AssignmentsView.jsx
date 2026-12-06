@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Search, FileText, Calendar, BookOpen, Trash2, CheckCircle, Clock } from 'lucide-react';
+import { getCourseNames } from '../utils/courseHelpers';
 // import { formatLongDate } from '../utils/helpers';
 
 const AssignmentsView = ({ assignments, students, deleteAssignment, setIsAddingAssignment, updateSubmissionStatus }) => {
@@ -78,7 +79,7 @@ const AssignmentsView = ({ assignments, students, deleteAssignment, setIsAddingA
       <div className="space-y-4">
         {filteredAssignments.map((task) => {
           // Track assigned students belonging to this specific course module
-          const courseStudents = students.filter(s => s.status === 'Active' && s.course === task.course);
+          const courseStudents = students.filter(s => s.status === 'Active' && getCourseNames(s).includes(task.course));
 
           return (
             <div key={task.id} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-[2rem] p-6 shadow-sm">
