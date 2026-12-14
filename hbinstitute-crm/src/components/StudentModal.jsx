@@ -18,7 +18,7 @@ const StudentModal = ({ editingStudent, closeStudentModal, newStudent, setNewStu
         </div>
 
         <div className="p-8 space-y-6 overflow-y-auto max-h-[75vh]">
-          <div className="grid md:grid-cols-2 gap-6">
+          <div className="grid gap-6 sm:grid-cols-2">
             <div className="space-y-2">
               <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-2">Student Name</label>
               <input required autoComplete="name" value={newStudent.name} onChange={(e) => setNewStudent({ ...newStudent, name: e.target.value })} placeholder="Full Name" className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-2xl px-6 py-4 outline-none focus:ring-2 focus:ring-green-600" />
@@ -26,6 +26,11 @@ const StudentModal = ({ editingStudent, closeStudentModal, newStudent, setNewStu
             <div className="space-y-2">
               <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-2">Mobile Number</label>
               <input required type="tel" autoComplete="tel" value={newStudent.mobile} onChange={(e) => setNewStudent({ ...newStudent, mobile: e.target.value })} placeholder="+91 XXXXX XXXXX" className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-2xl px-6 py-4 outline-none focus:ring-2 focus:ring-green-600" />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-2">Registered Email</label>
+              <input required type="email" autoComplete="email" value={newStudent.email || ''} onChange={e => setNewStudent({ ...newStudent, email: e.target.value.toLowerCase() })} placeholder="student@example.com" className="w-full bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-2xl px-6 py-4 outline-none focus:ring-2 focus:ring-green-600" />
+              <p className="px-2 text-xs text-gray-500">The student will use this email to create and access their portal account.</p>
             </div>
           </div>
 

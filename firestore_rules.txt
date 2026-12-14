@@ -1,0 +1,79 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Core Admin/Staff verification checklist 
+    function isAdmin() {
+      return request.auth != null && 
+             (request.auth.token.email == "inquiry@hbinstitute.co.in" || 
+              request.auth.token.email == "shyambhojak25@gmail.com" ||              
+              request.auth.token.email == "hdbhojak@gmail.com" ||
+              request.auth.token.email == "gumnani.komal@gmail.com");
+    }
+
+    // Is the authenticated request coming from a valid user?
+    function isStudent() {
+      return request.auth != null;
+    }
+
+    // SECURED: Validates if the authenticated Google email exists inside the registered faculty records
+    function isFaculty(appId) {
+      return request.auth != null && 
+             (exists(/databases/$(database)/documents/artifacts/$(appId)/public/data/faculty/$(request.auth.uid)) ||
+              exists(/databases/$(database)/documents/artifacts/$(appId)/public/data/faculty_emails/$(request.auth.token.email))); 
+    }
+
+    // 1. Specific Rule for Students Collection
+    match /artifacts/{appId}/public/data/students/{studentId} {
+      allow read, write: if isAdmin();
+      allow read: if isFaculty(appId); 
+      allow read: if isStudent() && (
+        request.auth.token.email == resource.data.email || 
+        request.auth.uid == studentId
+      );
+    }
+
+     match /artifacts/{appId}/public/data/fees/{feeId} {
+            allow read, write: if isAdmin();
+            allow read: if isStudent();
+     }
+
+    // 3. Specific Rule for Classroom Session Logs
+    match /artifacts/{appId}/public/data/session_updates/{sessionId} {
+      allow read, write: if isAdmin() || isFaculty(appId); 
+      allow read: if isStudent(); 
+    }
+
+    // 4. Specific Rule for Attendance Ledgers
+    match /artifacts/{appId}/public/data/attendance/{attendanceId} {
+      allow read, write: if isAdmin() || isFaculty(appId); 
+      allow read: if isStudent();
+    }
+    
+    // 5. Specific Rule for Coursework Assignments
+    match /artifacts/{appId}/public/data/assignments/{assignmentId} {
+      allow read, write: if isAdmin() || isFaculty(appId); 
+      allow read: if isStudent();
+      allow update: if isStudent() && request.resource.data.submissions[request.auth.uid] != null;
+    }
+
+    // 6. Specific Rule for Faculty Directory Metadata
+    match /artifacts/{appId}/public/data/faculty/{facultyId} {
+      allow read, write: if isAdmin();
+      allow read: if request.auth != null; 
+    }
+
+    // Leads Collection
+    match /artifacts/{appId}/public/data/leads/{leadId} {
+      allow read, write: if isAdmin();
+      allow read: if isFaculty(appId);
+      allow read: if false; 
+    }
+
+    // 7. Fallback Catch-All
+    match /artifacts/{appId}/public/data/{document=**} {
+      allow read, write: if isAdmin();
+      allow read: if isFaculty(appId); 
+    }
+  }
+}

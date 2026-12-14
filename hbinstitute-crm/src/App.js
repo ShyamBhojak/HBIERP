@@ -26,12 +26,15 @@ import AssignmentModal from './components/AssignmentModal';
 import SessionUpdatesView from './views/SessionUpdatesView';
 import SessionUpdateModal from './components/SessionUpdateModal';
 import CoursesView from './views/CoursesView';
+import StudentAccess from './components/StudentAccess';
+import StudentPortal from './views/StudentPortal';
 
 const App = () => {
   const currentMonth = getCurrentMonthYear();
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState('');
+  const [loginMode, setLoginMode] = useState('staff');
   const [activeTab, setActiveTab] = useState('dashboard');
   const [leads, setLeads] = useState([]);
   const [students, setStudents] = useState([]);
@@ -58,11 +61,13 @@ const App = () => {
   const [editingFaculty, setEditingFaculty] = useState(null);
   const [newFaculty, setNewFaculty] = useState({ name: '', mobile: '', email: '', designation: '', subjects: [] });
   const [assignments, setAssignments] = useState([]);
+  const [assignmentSubmissions, setAssignmentSubmissions] = useState([]);
   const [isAddingAssignment, setIsAddingAssignment] = useState(false);
   const [sessionUpdates, setSessionUpdates] = useState([]);
   const [isAddingSession, setIsAddingSession] = useState(false);
   const [editingSession, setEditingSession] = useState(null);
   const [currentSessionData, setCurrentSessionData] = useState({ facultyId: '', course: '', batchSlot: '', topicsCovered: '', date: '' });
+  const isStudentAccount = Boolean(user?.providerData?.some(provider => provider.providerId === 'password'));
 
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('theme');
@@ -89,10 +94,10 @@ const App = () => {
 
   const [newLead, setNewLead] = useState({ name: '', course: '', courses: [], phone: '', priority: 'Medium', remarks: '', source: PLATFORMS[0] });
   const [showStudentModal, setShowStudentModal] = useState(false);
-  const [newStudent, setNewStudent] = useState({ name: '', mobile: '', course: '', courses: [], batchFrom: '', batchTo: '', joiningDate: '', status: 'Active', totalFee: '', discount: '', assignedFacultyIds: [], assignedFacultyNames: [] });
+  const [newStudent, setNewStudent] = useState({ name: '', mobile: '', email: '', course: '', courses: [], batchFrom: '', batchTo: '', joiningDate: '', status: 'Active', totalFee: '', discount: '', assignedFacultyIds: [], assignedFacultyNames: [] });
 
   const resetStudentForm = () => setNewStudent({
-    name: '', mobile: '', course: '', courses: [], batchFrom: '', batchTo: '', joiningDate: '',
+    name: '', mobile: '', email: '', course: '', courses: [], batchFrom: '', batchTo: '', joiningDate: '',
     status: 'Active', totalFee: '', discount: '', assignedFacultyIds: [], assignedFacultyNames: []
   });
 
@@ -124,7 +129,7 @@ const App = () => {
   }, []);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || isStudentAccount) return;
     const leadsCollection = collection(db, 'artifacts', appId, 'public', 'data', 'leads');
     return onSnapshot(leadsCollection, (snapshot) => {
       const leadsData = snapshot.docs.map(doc => {
@@ -140,10 +145,10 @@ const App = () => {
       });
       setLeads(leadsData.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
     }, (err) => console.error(err));
-  }, [user]);
+  }, [user, isStudentAccount]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || isStudentAccount) return;
     const studentsCollection = collection(db, 'artifacts', appId, 'public', 'data', 'students');
     return onSnapshot(studentsCollection, (snapshot) => {
       setStudents(snapshot.docs.map(doc => {
@@ -170,10 +175,10 @@ const App = () => {
         return { id: doc.id, ...data, month };
       }));
     }, (err) => console.error(err));
-  }, [user]);
+  }, [user, isStudentAccount]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || isStudentAccount) return;
     const coursesCollection = collection(db, 'artifacts', appId, 'public', 'data', 'courses');
     return onSnapshot(coursesCollection, async (snapshot) => {
       if (snapshot.empty) {
@@ -203,7 +208,7 @@ const App = () => {
       console.error('Course catalog sync failed:', error);
       setCourseError('Could not load the course catalog. Showing the starter courses until the connection is restored.');
     });
-  }, [user]);
+  }, [user, isStudentAccount]);
 
   const handleAddCourse = async (name) => {
     const cleanName = name.trim();
@@ -259,18 +264,32 @@ const App = () => {
   };
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || isStudentAccount) return;
     const attendanceCollection = collection(db, 'artifacts', appId, 'public', 'data', 'attendance');
-    return onSnapshot(attendanceCollection, (snapshot) => {
+    return onSnapshot(attendanceCollection, async (snapshot) => {
       setAttendance(snapshot.docs.map(doc => ({
         id: doc.id,
         ...doc.data()
       })));
+      for (const sheet of snapshot.docs) {
+        const daily = sheet.data();
+        const entries = Object.entries(daily.records || {}).filter(([, status]) => Boolean(status));
+        for (let start = 0; start < entries.length; start += 450) {
+          const batch = writeBatch(db);
+          entries.slice(start, start + 450).forEach(([studentId, status]) => {
+            const student = students.find(item => item.id === studentId);
+            if (student) batch.set(doc(db, 'artifacts', appId, 'public', 'data', 'student_attendance', `${sheet.id}_${studentId}`), {
+              studentId, studentEmail: student.email || '', date: daily.date || sheet.id, status, course: getCourseNames(student).join(', ')
+            });
+          });
+          await batch.commit();
+        }
+      }
     }, (err) => console.error(err));
-  }, [user]);
+  }, [user, isStudentAccount, students]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || isStudentAccount) return;
     const feesCollection = collection(db, 'artifacts', appId, 'public', 'data', 'fees');
     return onSnapshot(feesCollection, (snapshot) => {
       setFees(snapshot.docs.map(doc => ({
@@ -278,7 +297,7 @@ const App = () => {
         ...doc.data()
       })));
     }, (err) => console.error(err));
-  }, [user]);
+  }, [user, isStudentAccount]);
 
   const saveAttendance = async (dailyKey, payload) => {
     try {
@@ -291,6 +310,16 @@ const App = () => {
           throw err;
         }
       });
+      const records = payload.records || {};
+      const batch = writeBatch(db);
+      Object.entries(records).forEach(([studentId, status]) => {
+        const student = students.find(item => item.id === studentId);
+        if (!student) return;
+        const mirrorRef = doc(db, 'artifacts', appId, 'public', 'data', 'student_attendance', `${dailyKey}_${studentId}`);
+        if (!status) batch.delete(mirrorRef);
+        else batch.set(mirrorRef, { studentId, studentEmail: student.email || '', date: payload.date || dailyKey, status, course: getCourseNames(student).join(', ') });
+      });
+      await batch.commit();
     } catch (e) {
       console.error("Attendance writing matrix error:", e);
     }
@@ -331,11 +360,11 @@ const App = () => {
 
   const saveStudent = async () => {
     const selectedCourses = getCourseNames(newStudent);
-    if (!newStudent.name?.trim() || !newStudent.mobile?.trim() || !selectedCourses.length || !newStudent.joiningDate) {
-      window.alert('Please complete the student name, mobile number, course, and joining date.');
+    if (!newStudent.name?.trim() || !newStudent.mobile?.trim() || !newStudent.email?.trim() || !selectedCourses.length || !newStudent.joiningDate) {
+      window.alert('Please complete the student name, mobile, registered email, course, and joining date.');
       return;
     }
-    const studentData = { ...newStudent, courses: selectedCourses, course: selectedCourses[0] };
+    const studentData = { ...newStudent, email: newStudent.email.trim().toLowerCase(), courses: selectedCourses, course: selectedCourses[0] };
     const joiningDate = new Date(`${newStudent.joiningDate}T00:00:00`);
     if (Number.isNaN(joiningDate.getTime())) {
       window.alert('Please enter a valid joining date.');
@@ -389,7 +418,7 @@ const App = () => {
   const editStudent = (student) => {
     setEditingStudent(student.id);
     setNewStudent({
-      name: student.name || '', mobile: student.mobile || '', course: getCourseNames(student)[0] || '', courses: getCourseNames(student), batchTo: student.batchTo || '', batchFrom: student.batchFrom || '', status: student.status || 'Active', totalFee: student.totalFee || '', discount: student.discount || '',
+      name: student.name || '', mobile: student.mobile || '', email: student.email || '', course: getCourseNames(student)[0] || '', courses: getCourseNames(student), batchTo: student.batchTo || '', batchFrom: student.batchFrom || '', status: student.status || 'Active', totalFee: student.totalFee || '', discount: student.discount || '',
       joiningDate: student.joiningDate?.seconds ? new Date(student.joiningDate.seconds * 1000).toISOString().split('T')[0] : '',
       assignedFacultyIds: student.assignedFacultyIds || [], // <-- Array Safe
       assignedFacultyNames: student.assignedFacultyNames || [] // <-- Array Safe
@@ -457,6 +486,7 @@ const App = () => {
         leadId: String(conversionLead.id),
         name: String(conversionLead.name),
         mobile: String(leadMobileNumber),
+        email: String(additionalDetails.email || conversionLead.email || '').trim().toLowerCase(),
         course: getCourseNames(conversionLead)[0] || 'N/A',
         courses: getCourseNames(conversionLead),
         status: 'Active',
@@ -685,7 +715,7 @@ const App = () => {
     else alert("Nothing to export.");
   };
   useEffect(() => {
-    if (!user) return;
+    if (!user || isStudentAccount) return;
     const facultyCollection = collection(db, 'artifacts', appId, 'public', 'data', 'faculty');
     return onSnapshot(facultyCollection, (snapshot) => {
       setFaculty(snapshot.docs.map(doc => ({
@@ -693,7 +723,7 @@ const App = () => {
         ...doc.data()
       })));
     }, (err) => console.error("Faculty Sync Error:", err));
-  }, [user]);
+  }, [user, isStudentAccount]);
   const handleSaveFaculty = async (e) => {
     e.preventDefault();
     try {
@@ -744,23 +774,44 @@ const App = () => {
 
   // Assignment Section Useffect for firebase snapshot
   useEffect(() => {
-    if (!user) return;
+    if (!user || isStudentAccount) return;
     const assignmentsCollection = collection(db, 'artifacts', appId, 'public', 'data', 'assignments');
-    return onSnapshot(assignmentsCollection, (snapshot) => {
+    return onSnapshot(assignmentsCollection, async (snapshot) => {
       setAssignments(snapshot.docs.map(doc => ({
         id: doc.id,
         ...doc.data()
       })));
+      for (let start = 0; start < snapshot.docs.length; start += 450) {
+        const batch = writeBatch(db);
+        snapshot.docs.slice(start, start + 450).forEach(assignmentDoc => {
+          const assignment = assignmentDoc.data();
+          batch.set(doc(db, 'artifacts', appId, 'public', 'data', 'portal_assignments', assignmentDoc.id), {
+            title: assignment.title || '', description: assignment.description || '', course: assignment.course || '',
+            dueDate: assignment.dueDate || '', createdAt: assignment.createdAt || serverTimestamp()
+          });
+        });
+        if (snapshot.docs.length) await batch.commit();
+      }
     }, (err) => console.error("Assignment Stream Exception Fail:", err));
-  }, [user]);
+  }, [user, isStudentAccount]);
+
+  useEffect(() => {
+    if (!user || isStudentAccount) return;
+    const submissionsCollection = collection(db, 'artifacts', appId, 'public', 'data', 'assignment_submissions');
+    return onSnapshot(submissionsCollection, snapshot => setAssignmentSubmissions(snapshot.docs.map(item => ({ id: item.id, ...item.data() }))), error => console.error('Assignment submissions sync failed:', error));
+  }, [user, isStudentAccount]);
 
   // Assignment Save Handler
   const handleSaveAssignment = async (assignmentPayload) => {
     try {
       const assignmentsCollection = collection(db, 'artifacts', appId, 'public', 'data', 'assignments');
-      await addDoc(assignmentsCollection, {
+      const created = await addDoc(assignmentsCollection, {
         ...assignmentPayload,
         createdAt: serverTimestamp()
+      });
+      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'portal_assignments', created.id), {
+        title: assignmentPayload.title, description: assignmentPayload.description || '', course: assignmentPayload.course,
+        dueDate: assignmentPayload.dueDate || '', createdAt: serverTimestamp()
       });
       setIsAddingAssignment(false);
     } catch (e) {
@@ -783,6 +834,7 @@ const App = () => {
     if (!window.confirm("Are you sure you want to completely archive and remove this assignment task record?")) return;
     try {
       await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'assignments', id));
+      await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'portal_assignments', id));
     } catch (e) {
       console.error(e);
     }
@@ -791,7 +843,7 @@ const App = () => {
   // SESSION UPDATES SECTION
   // FIRESTORE LISTENER FOR SESSION UPDATES
   useEffect(() => {
-    if (!user) return;
+    if (!user || isStudentAccount) return;
     const sessionsCollection = collection(db, 'artifacts', appId, 'public', 'data', 'session_updates');
     return onSnapshot(sessionsCollection, (snapshot) => {
       setSessionUpdates(snapshot.docs.map(doc => ({
@@ -799,12 +851,13 @@ const App = () => {
         ...doc.data()
       })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
     }, (err) => console.error("Session Update Sync Fallback Fail:", err));
-  }, [user]);
+  }, [user, isStudentAccount]);
 
   // HANDLNG SESSION UPDATE CREATION
   const handleSaveSessionUpdate = async (sessionPayload) => {
     try {
       const { collection, addDoc, doc, updateDoc, serverTimestamp } = await import('firebase/firestore');
+      let sessionId = editingSession;
 
       if (editingSession) {
         const sessionDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'session_updates', editingSession);
@@ -814,15 +867,31 @@ const App = () => {
           course: sessionPayload.course,
           batchSlot: sessionPayload.batchSlot,
           topicsCovered: sessionPayload.topicsCovered,
-          date: sessionPayload.date
+          date: sessionPayload.date,
+          assignedStudentIds: sessionPayload.assignedStudentIds || [],
+          assignedStudentNames: sessionPayload.assignedStudentNames || []
         });
       } else {
         const sessionsCollection = collection(db, 'artifacts', appId, 'public', 'data', 'session_updates');
-        await addDoc(sessionsCollection, {
+        const created = await addDoc(sessionsCollection, {
           ...sessionPayload,
           createdAt: serverTimestamp()
         });
+        sessionId = created.id;
       }
+      const oldLogs = await import('firebase/firestore').then(({ getDocs, query, where }) => getDocs(query(collection(db, 'artifacts', appId, 'public', 'data', 'student_session_logs'), where('sessionId', '==', sessionId))));
+      const mirrorBatch = writeBatch(db);
+      oldLogs.docs.forEach(item => mirrorBatch.delete(item.ref));
+      (sessionPayload.assignedStudentIds || []).forEach(studentId => {
+        const student = students.find(item => item.id === studentId);
+        if (!student) return;
+        mirrorBatch.set(doc(db, 'artifacts', appId, 'public', 'data', 'student_session_logs', `${sessionId}_${studentId}`), {
+          sessionId, studentId, studentEmail: student.email || '', course: sessionPayload.course || '',
+          batchSlot: sessionPayload.batchSlot || '', topicsCovered: sessionPayload.topicsCovered || '',
+          facultyName: sessionPayload.facultyName || '', date: sessionPayload.date || ''
+        });
+      });
+      await mirrorBatch.commit();
       closeSessionModal();
     } catch (err) {
       console.error("Critical session updates execution failure:", err);
@@ -859,6 +928,11 @@ const App = () => {
     if (!window.confirm("Are you sure you want to remove this session entry log from the archive timeline?")) return;
     try {
       await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'session_updates', id));
+      const { getDocs, query, where } = await import('firebase/firestore');
+      const logs = await getDocs(query(collection(db, 'artifacts', appId, 'public', 'data', 'student_session_logs'), where('sessionId', '==', id)));
+      const batch = writeBatch(db);
+      logs.docs.forEach(item => batch.delete(item.ref));
+      await batch.commit();
     } catch (e) {
       console.error(e);
     }
@@ -867,6 +941,9 @@ const App = () => {
 
 
   if (authLoading) return <div className="h-screen bg-white dark:bg-gray-950 flex items-center justify-center text-indigo-500 font-bold">Initializing CRM...</div>;
+
+  if (user && isStudentAccount) return <StudentPortal user={user} />;
+  if (!user && loginMode === 'student') return <StudentAccess onBack={() => { setLoginMode('staff'); setAuthError(''); }} />;
 
   if (!user) return (
     <div className="h-screen bg-white dark:bg-gray-950 flex items-center justify-center p-4">
@@ -895,6 +972,7 @@ const App = () => {
             </svg>
             <span>Sign in with Google</span>
           </button>
+          <button type="button" onClick={() => { setLoginMode('student'); setAuthError(''); }} className="w-full rounded-2xl border border-gray-200 py-3.5 font-bold text-indigo-600 transition-colors hover:bg-indigo-50 dark:border-gray-700 dark:hover:bg-gray-800">Student portal sign in</button>
         </div>
       </div>
     </div>
@@ -944,7 +1022,7 @@ const App = () => {
           {activeTab === 'fees' && <FeesView students={students} feesRecords={fees} saveFeePayment={saveFeePayment} globalMonth={globalMonth} />}
           {activeTab === 'batches' && <BatchesView students={students} />}
           {activeTab === 'faculty' && <FacultyView faculty={faculty} editFaculty={startEditFaculty} deleteFaculty={deleteFaculty} setIsAddingFaculty={setIsAddingFaculty} students={students} />}
-          {activeTab === 'assignments' && <AssignmentsView assignments={assignments} students={students} deleteAssignment={deleteAssignment} setIsAddingAssignment={setIsAddingAssignment} updateSubmissionStatus={updateSubmissionStatus} />}
+          {activeTab === 'assignments' && <AssignmentsView assignments={assignments} submissions={assignmentSubmissions} students={students} deleteAssignment={deleteAssignment} setIsAddingAssignment={setIsAddingAssignment} updateSubmissionStatus={updateSubmissionStatus} />}
           {activeTab === 'session-updates' && <SessionUpdatesView sessionUpdates={sessionUpdates} faculty={faculty} setIsAddingSession={setIsAddingSession} deleteSessionUpdate={deleteSessionUpdate} startEditSession={startEditSession} />}
         </div>
       </main>

@@ -3,7 +3,7 @@ import { Search, FileText, Calendar, BookOpen, Trash2, CheckCircle, Clock } from
 import { getCourseNames } from '../utils/courseHelpers';
 // import { formatLongDate } from '../utils/helpers';
 
-const AssignmentsView = ({ assignments, students, deleteAssignment, setIsAddingAssignment, updateSubmissionStatus }) => {
+const AssignmentsView = ({ assignments, submissions = [], students, deleteAssignment, setIsAddingAssignment, updateSubmissionStatus }) => {
   const [searchQuery, setSearchQuery] = useState('');
 //   const [statusFilter, setStatusFilter] = useState('All');
 
@@ -119,12 +119,14 @@ const AssignmentsView = ({ assignments, students, deleteAssignment, setIsAddingA
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                   {courseStudents.map(std => {
                     const submissionStatus = (task.submissions && task.submissions[std.id]) || 'Pending';
+                    const portalSubmission = submissions.find(item => item.assignmentId === task.id && item.studentId === std.id);
                     
                     return (
                       <div key={std.id} className="flex items-center justify-between bg-gray-50 dark:bg-gray-950 p-3 rounded-xl border border-gray-100 dark:border-gray-800/60">
                         <div className="flex flex-col min-w-0">
                           <span className="text-xs font-bold text-gray-800 dark:text-gray-200 truncate">{std.name}</span>
                           <span className="text-[9px] text-gray-400 uppercase tracking-wide">ID: {std.id.slice(0,6).toUpperCase()}</span>
+                          {portalSubmission && <span className="mt-1 max-w-56 truncate text-[10px] font-medium normal-case text-indigo-500" title={portalSubmission.response}>Portal response: {portalSubmission.response}</span>}
                         </div>
                         
                         <button

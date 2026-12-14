@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Calendar, Clock, IndianRupee, Tag } from 'lucide-react';
+import { X, Calendar, Clock, IndianRupee, Tag, Mail } from 'lucide-react';
 // Import TIME_SLOTS array from your options file
 import { TIME_SLOTS } from '../constants/options';
 
@@ -9,6 +9,7 @@ const ConvertLeadModal = ({ isOpen, onClose, lead, onConfirm, faculty }) => {
   const [batchFrom, setBatchFrom] = useState('');
   const [batchTo, setBatchTo] = useState('');
   const [joiningDate, setJoiningDate] = useState(new Date().toISOString().split('T')[0]);
+  const [email, setEmail] = useState('');
   // Inside ConvertLeadModal component state definitions:
   const [assignedFacultyIds, setAssignedFacultyIds] = useState([]);
   const [assignedFacultyNames, setAssignedFacultyNames] = useState([]);
@@ -19,6 +20,7 @@ const ConvertLeadModal = ({ isOpen, onClose, lead, onConfirm, faculty }) => {
       setBatchFrom(TIME_SLOTS && TIME_SLOTS.length > 0 ? TIME_SLOTS[0] : '');
       setBatchTo(TIME_SLOTS && TIME_SLOTS.length > 1 ? TIME_SLOTS[1] : '');
       setJoiningDate(new Date().toISOString().split('T')[0]);
+      setEmail(lead.email || '');
       setAssignedFacultyIds([]);
       setAssignedFacultyNames([]);
     }
@@ -33,6 +35,10 @@ const ConvertLeadModal = ({ isOpen, onClose, lead, onConfirm, faculty }) => {
       alert("Please select both start and end times for the batch.");
       return;
     }
+    if (!email.trim()) {
+      alert('Please enter the student’s registered email address.');
+      return;
+    }
 
     onConfirm({
       totalFee: totalFee || '0',
@@ -40,6 +46,7 @@ const ConvertLeadModal = ({ isOpen, onClose, lead, onConfirm, faculty }) => {
       batchFrom,
       batchTo,
       joiningDate,
+      email: email.trim().toLowerCase(),
       assignedFacultyIds,
       assignedFacultyNames
     });
@@ -61,6 +68,11 @@ const ConvertLeadModal = ({ isOpen, onClose, lead, onConfirm, faculty }) => {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 px-1 flex items-center gap-1"><Mail size={12} /> Student Registered Email</label>
+            <input required type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="student@example.com" className="w-full bg-gray-50 dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-xl p-3.5 font-semibold outline-none focus:ring-1 focus:ring-indigo-500" />
+          </div>
 
           {/* Joining Date */}
           <div className="space-y-1.5">
