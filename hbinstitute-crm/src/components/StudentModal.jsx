@@ -2,7 +2,7 @@ import React from 'react';
 import { X } from 'lucide-react';
 import { TIME_SLOTS, STUDENT_STATUS } from '../constants/options';
 
-const StudentModal = ({ editingStudent, closeStudentModal, newStudent, setNewStudent, saveStudent, faculty, courses }) => {
+const StudentModal = ({ editingStudent, closeStudentModal, newStudent, setNewStudent, saveStudent, faculty, courses, saveError, isSaving }) => {
   const selectedCourses = Array.isArray(newStudent.courses) ? newStudent.courses : (newStudent.course ? [newStudent.course] : []);
   const courseOptions = [...courses, ...selectedCourses.filter(course => !courses.includes(course))];
 
@@ -164,8 +164,9 @@ const StudentModal = ({ editingStudent, closeStudentModal, newStudent, setNewStu
             </div>
           </div>
 
-          <button type="submit" className="w-full bg-green-600 py-5 rounded-[1.5rem] font-black uppercase tracking-[0.2em] text-white shadow-2xl shadow-green-600/30 hover:bg-green-500 active:scale-[0.98] transition-all">
-            {editingStudent ? 'Update Student' : 'Add Student'}
+          {saveError && <p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">{saveError}</p>}
+          <button type="submit" disabled={isSaving} className="w-full bg-green-600 py-5 rounded-[1.5rem] font-black uppercase tracking-[0.2em] text-white shadow-2xl shadow-green-600/30 hover:bg-green-500 active:scale-[0.98] transition-all disabled:cursor-wait disabled:opacity-60">
+            {isSaving ? 'Saving…' : editingStudent ? 'Update Student' : 'Add Student'}
           </button>
         </div>
       </form>

@@ -1,6 +1,6 @@
 /* global __initial_auth_token */
-import React, { useState, useEffect, useMemo } from 'react';
-import { collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, serverTimestamp, deleteField, Timestamp, writeBatch } from 'firebase/firestore';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, serverTimestamp, deleteField, Timestamp, writeBatch, setDoc } from 'firebase/firestore';
 import { onAuthStateChanged, signInWithCustomToken, signInWithPopup } from 'firebase/auth';
 import { BookOpen, Menu, Sun, Moon, Download, Plus } from 'lucide-react';
 
@@ -28,6 +28,15 @@ import SessionUpdateModal from './components/SessionUpdateModal';
 import CoursesView from './views/CoursesView';
 import StudentAccess from './components/StudentAccess';
 import StudentPortal from './views/StudentPortal';
+
+const awaitFirestoreWrite = (writeRequest) => new Promise((resolve, reject) => {
+  const timeout = setTimeout(() => {
+    const error = new Error('Firestore has not acknowledged this write after 20 seconds. Check the project quota and retry; student creates reuse the same record ID.');
+    error.code = 'app/write-timeout';
+    reject(error);
+  }, 20000);
+  writeRequest.then(value => { clearTimeout(timeout); resolve(value); }, error => { clearTimeout(timeout); reject(error); });
+});
 
 const App = () => {
   const currentMonth = getCurrentMonthYear();
@@ -94,6 +103,9 @@ const App = () => {
 
   const [newLead, setNewLead] = useState({ name: '', course: '', courses: [], phone: '', priority: 'Medium', remarks: '', source: PLATFORMS[0] });
   const [showStudentModal, setShowStudentModal] = useState(false);
+  const [studentSaveError, setStudentSaveError] = useState('');
+  const [isSavingStudent, setIsSavingStudent] = useState(false);
+  const pendingStudentId = useRef(null);
   const [newStudent, setNewStudent] = useState({ name: '', mobile: '', email: '', course: '', courses: [], batchFrom: '', batchTo: '', joiningDate: '', status: 'Active', totalFee: '', discount: '', assignedFacultyIds: [], assignedFacultyNames: [] });
 
   const resetStudentForm = () => setNewStudent({
@@ -104,6 +116,8 @@ const App = () => {
   const closeStudentModal = () => {
     setShowStudentModal(false);
     setEditingStudent(null);
+    setStudentSaveError('');
+    setIsSavingStudent(false);
     resetStudentForm();
   };
 
@@ -271,22 +285,8 @@ const App = () => {
         id: doc.id,
         ...doc.data()
       })));
-      for (const sheet of snapshot.docs) {
-        const daily = sheet.data();
-        const entries = Object.entries(daily.records || {}).filter(([, status]) => Boolean(status));
-        for (let start = 0; start < entries.length; start += 450) {
-          const batch = writeBatch(db);
-          entries.slice(start, start + 450).forEach(([studentId, status]) => {
-            const student = students.find(item => item.id === studentId);
-            if (student) batch.set(doc(db, 'artifacts', appId, 'public', 'data', 'student_attendance', `${sheet.id}_${studentId}`), {
-              studentId, studentEmail: student.email || '', date: daily.date || sheet.id, status, course: getCourseNames(student).join(', ')
-            });
-          });
-          await batch.commit();
-        }
-      }
     }, (err) => console.error(err));
-  }, [user, isStudentAccount, students]);
+  }, [user, isStudentAccount]);
 
   useEffect(() => {
     if (!user || isStudentAccount) return;
@@ -359,22 +359,29 @@ const App = () => {
   };
 
   const saveStudent = async () => {
+    setStudentSaveError('');
     const selectedCourses = getCourseNames(newStudent);
     if (!newStudent.name?.trim() || !newStudent.mobile?.trim() || !newStudent.email?.trim() || !selectedCourses.length || !newStudent.joiningDate) {
-      window.alert('Please complete the student name, mobile, registered email, course, and joining date.');
+      setStudentSaveError('Please complete the student name, mobile, registered email, course, and joining date.');
       return;
     }
     const studentData = { ...newStudent, email: newStudent.email.trim().toLowerCase(), courses: selectedCourses, course: selectedCourses[0] };
     const joiningDate = new Date(`${newStudent.joiningDate}T00:00:00`);
     if (Number.isNaN(joiningDate.getTime())) {
-      window.alert('Please enter a valid joining date.');
+      setStudentSaveError('Please enter a valid joining date.');
       return;
     }
+    if (isSavingStudent) return;
+    setIsSavingStudent(true);
     try {
       const studentsCollection = collection(db, 'artifacts', appId, 'public', 'data', 'students');
+      let savedStudentId = editingStudent;
+      let savedMonth = new Date().toLocaleString('default', { month: 'long', year: 'numeric' });
+      const existingStudent = students.find(student => student.id === editingStudent);
+      const statusChanged = !editingStudent || existingStudent?.status !== (newStudent.status || 'Active');
+      const statusDateLabel = new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
       if (editingStudent) {
         const studentDoc = doc(db, 'artifacts', appId, 'public', 'data', 'students', editingStudent);
-        const existingStudent = students.find(s => s.id === editingStudent);
         const updates = {
           ...studentData, joiningDate: Timestamp.fromDate(joiningDate), assignedFacultyIds: newStudent.assignedFacultyIds || [],
           assignedFacultyNames: newStudent.assignedFacultyNames || []
@@ -382,23 +389,51 @@ const App = () => {
 
         if (existingStudent && existingStudent.status !== newStudent.status) {
           updates.statusUpdatedAt = serverTimestamp();
+          savedMonth = new Date().toLocaleString('default', { month: 'long', year: 'numeric' });
           updates.statusHistory = {
             ...(existingStudent.statusHistory || {}),
-            [newStudent.status]: new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+            [newStudent.status]: statusDateLabel
           };
-        }
-        await updateDoc(studentDoc, updates);
+        } else savedMonth = existingStudent?.month || savedMonth;
+        await awaitFirestoreWrite(updateDoc(studentDoc, updates));
       } else {
-        await addDoc(studentsCollection, {
+        const submissionKey = JSON.stringify({ studentData, joiningDate: joiningDate.toISOString() });
+        if (pendingStudentId.current?.submissionKey !== submissionKey) {
+          pendingStudentId.current = { submissionKey, id: doc(studentsCollection).id };
+        }
+        savedStudentId = pendingStudentId.current.id;
+        const writeRequest = setDoc(doc(studentsCollection, savedStudentId), {
           ...studentData, joiningDate: Timestamp.fromDate(joiningDate),
           createdAt: serverTimestamp(), status: newStudent.status || 'Active', statusUpdatedAt: serverTimestamp(),
-          statusHistory: { [newStudent.status || 'Active']: new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }
+          statusHistory: { [newStudent.status || 'Active']: statusDateLabel }
         });
+        await awaitFirestoreWrite(writeRequest);
       }
+      const savedStudent = {
+        ...students.find(student => student.id === savedStudentId),
+        ...studentData,
+        id: savedStudentId,
+        joiningDate: Timestamp.fromDate(joiningDate),
+        status: newStudent.status || 'Active',
+        statusHistory: {
+          ...(existingStudent?.statusHistory || {}),
+          ...(statusChanged ? { [newStudent.status || 'Active']: statusDateLabel } : {})
+        },
+        month: savedMonth
+      };
+      setStudents(current => [savedStudent, ...current.filter(student => student.id !== savedStudentId)]);
+      setStudentSearch('');
+      setGlobalMonth('All');
+      setSelectedStatus(savedStudent.status);
+      setActiveTab('students');
+      pendingStudentId.current = null;
       closeStudentModal();
     } catch (e) {
       console.error('Student save failed:', e);
-      window.alert('Could not save this student. Please check your connection and try again.');
+      const reason = e?.code ? `${e.code}: ${e.message || 'request rejected'}` : (e?.message || 'Unknown error');
+      setStudentSaveError(`Could not save this student to Firestore. The form is still open so you can correct the issue and retry. ${reason}`);
+    } finally {
+      setIsSavingStudent(false);
     }
   };
 
@@ -431,29 +466,31 @@ const App = () => {
 
     try {
       const studentToRemoval = students.find(s => s.id === id);
-      const batch = writeBatch(db);
-      batch.delete(doc(db, 'artifacts', appId, 'public', 'data', 'students', id));
-
+      const studentRef = doc(db, 'artifacts', appId, 'public', 'data', 'students', id);
+      await deleteDoc(studentRef);
+      setStudents(current => current.filter(student => student.id !== id));
       if (studentToRemoval && studentToRemoval.leadId) {
         const originalLead = leads.find(l => l.id === studentToRemoval.leadId);
-
         if (originalLead) {
           const currentStatuses = Array.isArray(originalLead.status) ? originalLead.status : [originalLead.status];
           const restoredStatuses = currentStatuses.filter(st => st !== 'Converted');
           const leadDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'leads', studentToRemoval.leadId);
-          batch.update(leadDocRef, {
-            status: restoredStatuses,
-            convertedAt: deleteField(),
-            [`statusHistory.Converted`]: deleteField()
-          });
+          try {
+            await updateDoc(leadDocRef, {
+              status: restoredStatuses,
+              convertedAt: deleteField(),
+              [`statusHistory.Converted`]: deleteField()
+            });
+          } catch (leadError) {
+            console.error('Student deleted, but the related inquiry status could not be restored:', leadError);
+          }
         }
       }
-
-      await batch.commit();
       alert("Student profile removed successfully. Inquiry conversion trigger has been reset!");
     } catch (e) {
       console.error("Student deletion transaction failed:", e);
-      window.alert("Could not remove this student. No changes were saved; please try again.");
+      const reason = e?.code ? `${e.code}: ${e.message || 'request rejected'}` : (e?.message || 'Unknown error');
+      window.alert(`Could not delete this student from Firestore.\n\n${reason}`);
     }
   };
 
@@ -781,17 +818,6 @@ const App = () => {
         id: doc.id,
         ...doc.data()
       })));
-      for (let start = 0; start < snapshot.docs.length; start += 450) {
-        const batch = writeBatch(db);
-        snapshot.docs.slice(start, start + 450).forEach(assignmentDoc => {
-          const assignment = assignmentDoc.data();
-          batch.set(doc(db, 'artifacts', appId, 'public', 'data', 'portal_assignments', assignmentDoc.id), {
-            title: assignment.title || '', description: assignment.description || '', course: assignment.course || '',
-            dueDate: assignment.dueDate || '', createdAt: assignment.createdAt || serverTimestamp()
-          });
-        });
-        if (snapshot.docs.length) await batch.commit();
-      }
     }, (err) => console.error("Assignment Stream Exception Fail:", err));
   }, [user, isStudentAccount]);
 
@@ -809,7 +835,7 @@ const App = () => {
         ...assignmentPayload,
         createdAt: serverTimestamp()
       });
-      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'portal_assignments', created.id), {
+      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'portal_assignments', created.id), {
         title: assignmentPayload.title, description: assignmentPayload.description || '', course: assignmentPayload.course,
         dueDate: assignmentPayload.dueDate || '', createdAt: serverTimestamp()
       });
@@ -1028,7 +1054,7 @@ const App = () => {
       </main>
 
       {isAddingLead && <LeadModal editingLead={editingLead} closeLeadModal={closeLeadModal} handleSaveLead={handleSaveLead} newLead={newLead} setNewLead={setNewLead} courses={activeCourses} />}
-      {showStudentModal && <StudentModal editingStudent={editingStudent} closeStudentModal={closeStudentModal} newStudent={newStudent} setNewStudent={setNewStudent} saveStudent={saveStudent} faculty={faculty} courses={activeCourses} />}
+      {showStudentModal && <StudentModal editingStudent={editingStudent} closeStudentModal={closeStudentModal} newStudent={newStudent} setNewStudent={setNewStudent} saveStudent={saveStudent} faculty={faculty} courses={activeCourses} saveError={studentSaveError} isSaving={isSavingStudent} />}
       {/* Target rendering injection overlays hooks inside App.js */}
       <ConvertLeadModal
         isOpen={isConvertModalOpen}

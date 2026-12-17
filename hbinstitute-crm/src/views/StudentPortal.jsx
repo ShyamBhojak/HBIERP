@@ -4,9 +4,10 @@ import { signOut, sendEmailVerification } from 'firebase/auth';
 import { BookOpen, CalendarDays, Download, FileText, LogOut, UserRound, IndianRupee, ClipboardList, RefreshCw } from 'lucide-react';
 import { auth, db, appId } from '../config/firebase';
 import { formatCourseNames, getCourseNames } from '../utils/courseHelpers';
+import { buildCertificateHtml } from '../utils/certificateTemplate';
+import { buildReceiptHtml, printReceipt } from '../utils/receiptTemplate';
 
 const dataCollection = name => collection(db, 'artifacts', appId, 'public', 'data', name);
-const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
 const StudentPortal = ({ user }) => {
   const [student, setStudent] = useState(null);
@@ -80,23 +81,23 @@ const StudentPortal = ({ user }) => {
   ];
   const assignedCourses = useMemo(() => formatCourseNames(student), [student]);
 
-  const openPrintable = (title, body) => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      setSubmissionMessage('Allow pop-ups to open the printable document, then choose Save as PDF.');
-      return;
-    }
-    printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>body{font-family:Arial,sans-serif;color:#172033;margin:36px}h1{color:#4338ca}section{border:1px solid #cbd5e1;border-radius:12px;padding:20px;margin-top:20px}.brand{font-weight:bold;letter-spacing:.12em;color:#64748b}@media print{button{display:none}}</style></head><body><p class="brand">H.B. INSTITUTE</p>${body}<button onclick="window.print()">Print / Save as PDF</button><script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
-    printWindow.document.close();
-  };
-
   const downloadReceipt = payment => {
-    openPrintable(`Receipt_${student.name}_${payment.date || ''}`, `<h1>Payment receipt</h1><section><p><b>Student:</b> ${escapeHtml(student.name)}</p><p><b>Receipt ID:</b> ${escapeHtml(payment.id)}</p><p><b>Course:</b> ${escapeHtml(assignedCourses)}</p><p><b>Date:</b> ${escapeHtml(payment.date || '—')}</p><p><b>Payment mode:</b> ${escapeHtml(payment.mode || '—')}</p><p><b>Amount:</b> ₹${Number(payment.amount || 0).toLocaleString('en-IN')}</p><p><b>Remarks:</b> ${escapeHtml(payment.remarks || '—')}</p></section>`);
+    const receiptHtml = buildReceiptHtml(student, fees, payment);
+    if (!printReceipt(receiptHtml)) {
+      setSubmissionMessage('Could not open the receipt for printing. Please try again.');
+    }
   };
 
   const downloadCertificate = () => {
-    const certificateId = `HB-${student.id.slice(-8).toUpperCase()}`;
-    openPrintable(`Certificate_${student.name}`, `<div style="border:8px double #4338ca;padding:52px;text-align:center;margin-top:24px"><p style="letter-spacing:.25em;color:#64748b">CERTIFICATE OF COMPLETION</p><h1 style="font-size:36px;color:#172033">${escapeHtml(student.name)}</h1><p>has successfully completed</p><h2>${escapeHtml(assignedCourses)}</h2><p>H.B. Institute</p><p>Certificate ID: ${certificateId}</p></div>`);
+    const certificateBlob = new Blob([buildCertificateHtml(student)], { type: 'text/html' });
+    const certificateUrl = URL.createObjectURL(certificateBlob);
+    const certificateWindow = window.open(certificateUrl, '_blank');
+    if (!certificateWindow) {
+      URL.revokeObjectURL(certificateUrl);
+      setSubmissionMessage('Allow pop-ups to open your certificate, then print or save it as a PDF.');
+      return;
+    }
+    window.setTimeout(() => URL.revokeObjectURL(certificateUrl), 60_000);
   };
 
   const submitAssignment = async assignment => {
