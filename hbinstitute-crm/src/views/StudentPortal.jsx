@@ -143,7 +143,7 @@ const StudentPortal = ({ user }) => {
     <main className="min-h-screen bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-white">
       <header className="sticky top-0 z-10 border-b border-gray-200 bg-white/95 px-4 py-4 backdrop-blur dark:border-gray-800 dark:bg-gray-950/95 sm:px-8">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-          <div className="flex items-center gap-3"><BookOpen className="text-indigo-600" /><div><p className="text-xs font-black uppercase tracking-[.2em] text-indigo-600">H.B. Institute</p><h1 className="font-black">Student Portal</h1></div></div>
+          <div className="flex items-center gap-3"><BookOpen className="text-indigo-600" /><div><p className="text-xs font-black uppercase tracking-[.2em] text-indigo-600">H.B.INSTITUTE - THE TRAINING CENTER</p><h1 className="font-black">Student Portal</h1></div></div>
           <div className="flex items-center gap-3"><span className="hidden text-sm text-gray-500 sm:block">{user.email}</span><button onClick={() => signOut(auth)} className="flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2 text-sm font-bold dark:border-gray-700"><LogOut size={16} /> Sign out</button></div>
         </div>
       </header>

@@ -103,12 +103,13 @@ export const buildCertificateHtml = (student) => {
 
             /* Right Side Main Content Panel */
             .right-side-content {
-              flex-1;
+              flex: 1;                /* Fixed from invalid 'flex-1;' */
+              min-width: 0;           /* Prevents flex item from overflowing past parent width */
               height: 100%;
-              padding: 60px 60px 60px 20px;
+              padding: 50px 50px 50px 20px;
               display: flex;
               flex-direction: column;
-              justify-content: space-between; /* Ensures footer stays pinned to bottom */
+              justify-content: space-between;
               align-items: flex-start;
               position: relative;
               z-index: 3;
@@ -117,25 +118,34 @@ export const buildCertificateHtml = (student) => {
             /* Header Institutional Info Branding Layout */
             .cert-header {
               width: 100%;
+              display: flex;
+              flex-direction: column;
+              align-items: flex-start;
+              gap: 6px;
               text-align: left;
-              margin-bottom: 20px;
+              margin-bottom: 16px;
             }
+
             .institute-title {
-              font-size: 34px;
+              font-size: 26px;        /* Sized to fit cleanly on 1 line within the 634px inner width */
               font-weight: 800;
               color: #0d5484;
-              letter-spacing: 0.02em;
+              letter-spacing: 0.01em;
               text-transform: uppercase;
               line-height: 1.2;
-              margin-bottom: 6px;
+              white-space: nowrap;    /* Keeps the institute name on a single crisp line */
             }
+
             .institute-motto {
-              font-size: 16px;
+              font-size: 14px;
               font-weight: 600;
               color: #0d5484;
               text-transform: uppercase;
-              letter-spacing: 0.15em;
+              letter-spacing: 0.14em;
+              line-height: 1.3;
             }
+
+
 
             /* Central Credential Text Information Wrapper */
             .cert-body {
@@ -162,26 +172,30 @@ export const buildCertificateHtml = (student) => {
               color: #0d5484;
               text-transform: uppercase;
               letter-spacing: 0.08em;
-              margin-bottom: 20px;
+              margin-bottom: 15px;
+              
             }
             .student-name {
               font-size: 42px;
               font-weight: 700;
               color: #1e293b;
-              margin-bottom: 35px;
+              margin-bottom: 15px;
+              text-transform: uppercase;
             }
             .course-name {
               font-size: 42px;
               font-weight: 700;
               color: #0d5484;
-              margin-bottom: 35px;
+              text-transform: uppercase;
             }
             .cert-description {
               font-size: 19px;
               font-weight: 500;
               color: #334155;
-              line-height: 1.6;
+              line-height: 1.7;
               max-width: 600px;
+              margin-bottom: 15px;
+              text-transform: uppercase;
             }
             .course-highlight {
               font-weight: 700;
@@ -216,6 +230,7 @@ export const buildCertificateHtml = (student) => {
               border-top: 4px solid #0d5484;
               margin-top: 4px;
               padding-top: 6px;
+              
             }
             .signer-name {
               font-size: 16px;
@@ -223,11 +238,13 @@ export const buildCertificateHtml = (student) => {
               color: #1bcca2;
               text-transform: uppercase;
               letter-spacing: 0.02em;
+              
             }
             .signer-title {
               font-size: 13px;
               font-weight: 600;
               color: #0d5484;
+              
             }
 
             /* System Tracking Data Identification Copy */
