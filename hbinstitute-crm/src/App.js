@@ -1,7 +1,7 @@
 /* global __initial_auth_token */
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, serverTimestamp, deleteField, Timestamp, writeBatch, setDoc, getDocs, query, where } from 'firebase/firestore';
-import { onAuthStateChanged, signInWithCustomToken, signInWithPopup } from 'firebase/auth';
+import { onAuthStateChanged, signInWithCustomToken, signInWithPopup, signOut } from 'firebase/auth';
 import { BookOpen, Menu, Sun, Moon, Download, Plus } from 'lucide-react';
 
 import { auth, db, googleProvider, appId } from './config/firebase';
