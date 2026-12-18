@@ -1,6 +1,6 @@
 /* global __initial_auth_token */
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, serverTimestamp, deleteField, Timestamp, writeBatch, setDoc } from 'firebase/firestore';
+import { collection, addDoc, onSnapshot, updateDoc, deleteDoc, doc, serverTimestamp, deleteField, Timestamp, writeBatch, setDoc, getDocs, query, where } from 'firebase/firestore';
 import { onAuthStateChanged, signInWithCustomToken, signInWithPopup } from 'firebase/auth';
 import { BookOpen, Menu, Sun, Moon, Download, Plus } from 'lucide-react';
 
@@ -41,6 +41,7 @@ const awaitFirestoreWrite = (writeRequest) => new Promise((resolve, reject) => {
 const App = () => {
   const currentMonth = getCurrentMonthYear();
   const [user, setUser] = useState(null);
+  const [registeredStudentAccount, setRegisteredStudentAccount] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState('');
   const [loginMode, setLoginMode] = useState('staff');
@@ -76,7 +77,8 @@ const App = () => {
   const [isAddingSession, setIsAddingSession] = useState(false);
   const [editingSession, setEditingSession] = useState(null);
   const [currentSessionData, setCurrentSessionData] = useState({ facultyId: '', course: '', batchSlot: '', topicsCovered: '', date: '' });
-  const isStudentAccount = Boolean(user?.providerData?.some(provider => provider.providerId === 'password'));
+  const isGoogleAccount = Boolean(user?.providerData?.some(provider => provider.providerId === 'google.com'));
+  const isStudentAccount = Boolean(user?.providerData?.some(provider => provider.providerId === 'password')) || registeredStudentAccount;
 
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('theme');
@@ -135,7 +137,21 @@ const App = () => {
       }
     };
     initAuth();
-    const unsubscribe = onAuthStateChanged(auth, (u) => {
+    const unsubscribe = onAuthStateChanged(auth, async (u) => {
+      let isRegisteredStudent = false;
+      if (u?.providerData?.some(provider => provider.providerId === 'google.com') && u.email) {
+        try {
+          const students = await getDocs(query(
+            collection(db, 'artifacts', appId, 'public', 'data', 'students'),
+            where('email', '==', u.email.toLowerCase())
+          ));
+          isRegisteredStudent = students.size === 1;
+        } catch (error) {
+          console.error('Student Google account lookup failed:', error);
+        }
+      }
+      if (auth.currentUser?.uid !== u?.uid) return;
+      setRegisteredStudentAccount(isRegisteredStudent);
       setUser(u);
       setAuthLoading(false);
     });
@@ -969,6 +985,7 @@ const App = () => {
   if (authLoading) return <div className="h-screen bg-white dark:bg-gray-950 flex items-center justify-center text-indigo-500 font-bold">Initializing CRM...</div>;
 
   if (user && isStudentAccount) return <StudentPortal user={user} />;
+  if (user && isGoogleAccount && loginMode === 'student') return <StudentAccess googleAccountError="This Google account is not linked to exactly one student profile. Sign in with the Google account registered with the institute, or contact the institute to update your profile." onBack={() => { signOut(auth); setLoginMode('staff'); setAuthError(''); }} />;
   if (!user && loginMode === 'student') return <StudentAccess onBack={() => { setLoginMode('staff'); setAuthError(''); }} />;
 
   if (!user) return (

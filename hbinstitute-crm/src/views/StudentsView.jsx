@@ -273,6 +273,10 @@ const downloadStudentStatementPDF = (student, totalFee, paid, balance) => {
                       <div><p className="text-[10px] text-gray-400 font-black uppercase tracking-wider">Mobile</p><p className="font-semibold text-sm">{student.mobile || "N/A"}</p></div>
                       <div><p className="text-[10px] text-gray-400 font-black uppercase tracking-wider">Courses</p><p className="font-semibold text-sm text-indigo-600 dark:text-indigo-400">{formatCourseNames(student) || "N/A"}</p></div>
                     </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] text-gray-400 font-black uppercase tracking-wider">Registered email</p>
+                      <p className="break-all font-semibold text-sm">{student.email || 'Not registered'}</p>
+                    </div>
                     <div>
                       <p className="text-[10px] text-gray-400 font-black uppercase tracking-wider">Batch Timing</p>
                       <p className="font-semibold text-sm">{student.batchFrom && student.batchTo ? `${student.batchFrom} - ${student.batchTo}` : 'Not Assigned'}</p>
